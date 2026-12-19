@@ -1,27 +1,28 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import {
   BarChart3,
   GitCompareArrows,
-  HardDrive,
   Loader2,
   Merge,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Settings,
-  Sun,
   Table2,
   Terminal,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { AppFooter } from '../components/AppFooter.tsx';
+import { StudioErrorBoundary } from '../components/StudioErrorBoundary.tsx';
+import { TrustCenterModal, type TrustTabId } from '../components/TrustCenterModal.tsx';
+import { WorkspaceMenu } from '../components/WorkspaceMenu.tsx';
 import { SchemaBriefLogo } from '../components/studio/SchemaBriefLogo.tsx';
 import { TabExplainerBanner } from '../components/studio/TabExplainerBanner.tsx';
 import { WelcomeLanding, type StudioTab } from '../components/studio/WelcomeLanding.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { parseSchemaInput } from '../engine/ddlParser.ts';
+import { validateIngestFile } from '../engine/fileGuards.ts';
 
 const LazyLoadDataModal = lazy(() =>
   import('../components/schemabrief/LoadDataModal.tsx').then((m) => ({
@@ -71,6 +72,7 @@ import {
   loadExcelSheetsIntoDuckDb,
   loadLocalFileIntoDuckDb,
   quoteIdent,
+  resetDuckDbRuntime,
   restoreDuckDbTableFromCsv,
 } from '../engine/duckdbSandbox.ts';
 import {
@@ -114,6 +116,7 @@ import type {
   SqlDialect,
   UserNicknames,
 } from '../engine/types.ts';
+import { resolveClientRouteSeo } from '../seo/clientRouteSeo.ts';
 import { useEditorialTheme } from '../utils/theme.ts';
 
 function mergeParsedSchemas(base: ParsedSchema, incoming: ParsedSchema): ParsedSchema {
@@ -179,7 +182,7 @@ function mapIdToStudioTab(id: StudioTabId): StudioTab {
 }
 
 export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: StudioTab }) {
-  const { dark, toggleTheme } = useEditorialTheme();
+  const { dark, preference: themePreference, setThemePreference } = useEditorialTheme();
   const { toast } = useToast();
   const location = useLocation();
 
@@ -189,6 +192,13 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
   const [loadModalAppendMode, setLoadModalAppendMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
+  const [trustModal, setTrustModal] = useState<{ open: boolean; tab: TrustTabId }>({
+    open: false,
+    tab: 'privacy',
+  });
+  const openTrust = useCallback((tab: TrustTabId) => {
+    setTrustModal({ open: true, tab });
+  }, []);
 
   // Core workspace data
   const [ddlText, setDdlText] = useState('');
@@ -444,55 +454,25 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
 
   // Client-side SEO head synchronization (matches server/seoMeta.ts for SPA navigations)
   useEffect(() => {
-    const ROUTE_SEO: Record<string, { title: string; description: string }> = {
-      '/': {
-        title: 'SchemaBrief — Private In-Browser Data & SQL Studio',
-        description:
-          'SchemaBrief profiles CSV & Excel files, runs Git-style diffs, blends tables without VLOOKUP, builds charts, and runs DuckDB SQL privately in your browser.',
-      },
-      '/csv-dashboard': {
-        title: 'Private CSV & Excel Dashboard Builder | SchemaBrief',
-        description:
-          'Turn CSV, Excel, Parquet, or SQLite files into interactive cross-filtering charts, KPIs, and PNG/SVG/PDF reports in SchemaBrief with zero uploads.',
-      },
-      '/data-diff': {
-        title: 'Browser-Local CSV & Excel Data Diff Tool | SchemaBrief',
-        description:
-          'Compare two spreadsheets or database tables side-by-side in SchemaBrief to spot added, removed, and modified cells with exact numeric deltas—100% locally.',
-      },
-      '/vlookup-online': {
-        title: 'Merge Tables & Visual VLOOKUP Tool | SchemaBrief',
-        description:
-          'Merge CSV and Excel tables in SchemaBrief without fragile VLOOKUP formulas. Match across columns, prevent duplicate row multiplication, and fill #N/A gaps.',
-      },
-      '/ddl-visualizer': {
-        title: 'SQL DDL & Schema Relationship Visualizer | SchemaBrief',
-        description:
-          'Map PostgreSQL, MySQL, SQL Server, Oracle, Snowflake, and DuckDB schemas visually in SchemaBrief. Infer foreign keys, detect shadow tables, and flag traps.',
-      },
-      '/text-to-sql': {
-        title: 'Browser SQL IDE & Query Validator | SchemaBrief',
-        description:
-          'Write and execute DuckDB SQL locally in SchemaBrief over CSV, Excel, and Parquet files with visual query building, formatting, snippets, and safety checks.',
-      },
-    };
-
     const cleanPath = location.pathname.replace(/\/+$/, '') || '/';
-    const meta = ROUTE_SEO[cleanPath] || ROUTE_SEO['/'];
+    const meta = resolveClientRouteSeo(cleanPath);
     document.title = meta.title;
 
     const host = window.location.hostname.toLowerCase();
     const publicOrigin =
-      host.includes('autoblogger-writes') || (host.endsWith('.run.app') && !host.includes('ais-dev-'))
+      host.includes('autoblogger-writes') ||
+      host.includes('ais-dev-') ||
+      host.endsWith('.run.app')
         ? 'https://schemabrief.ai.studio'
         : window.location.origin;
-    const canonicalUrl = `${publicOrigin}${cleanPath === '/' ? '/' : cleanPath}`;
+    const canonicalUrl = `${publicOrigin}${meta.path === '/' ? '/' : meta.path}`;
     const ogImageUrl = `${publicOrigin}/og-card.svg`;
     const setMeta = (selector: string, attr: string, value: string) => {
       const el = document.querySelector(selector);
       if (el) el.setAttribute(attr, value);
     };
     setMeta('meta[name="description"]', 'content', meta.description);
+    setMeta('meta[name="keywords"]', 'content', meta.keywords);
     setMeta('meta[property="og:site_name"]', 'content', 'SchemaBrief');
     setMeta('meta[property="og:title"]', 'content', meta.title);
     setMeta('meta[property="og:description"]', 'content', meta.description);
@@ -501,7 +481,11 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
     setMeta('meta[name="twitter:title"]', 'content', meta.title);
     setMeta('meta[name="twitter:description"]', 'content', meta.description);
     setMeta('meta[name="twitter:image"]', 'content', ogImageUrl);
+    setMeta('meta[name="twitter:image:alt"]', 'content', meta.title);
     setMeta('link[rel="canonical"]', 'href', canonicalUrl);
+    setMeta('link[rel="alternate"][hreflang="en"]', 'href', canonicalUrl);
+    setMeta('link[rel="alternate"][hreflang="x-default"]', 'href', canonicalUrl);
+    setMeta('link[rel="alternate"][type="text/plain"]', 'href', `${publicOrigin}/llms.txt`);
   }, [location.pathname]);
 
   // Keyboard ergonomics: Escape closes overlays, Alt+1..5 switches visible workspace tabs
@@ -625,9 +609,27 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
     async (files: File[], append: boolean) => {
       if (files.length === 0) return;
 
-      if (files.length === 1 && /\.(xlsx|xls)$/i.test(files[0].name)) {
+      // Pre-flight size, extension, and binary header validation guards
+      const validatedFiles: File[] = [];
+      for (const file of files) {
+        const check = await validateIngestFile(file);
+        if (!check.ok) {
+          toast(
+            check.suggestion ? `${check.message} ${check.suggestion}` : check.message,
+            'error',
+          );
+          continue;
+        }
+        if (check.severity === 'warn') {
+          toast(check.message, 'info');
+        }
+        validatedFiles.push(file);
+      }
+      if (validatedFiles.length === 0) return;
+
+      if (validatedFiles.length === 1 && /\.(xlsx|xls)$/i.test(validatedFiles[0].name)) {
         try {
-          const info = await inspectExcelWorkbook(files[0]);
+          const info = await inspectExcelWorkbook(validatedFiles[0]);
           if (info.sheetNames.length > 1) {
             setLoadModalAppendMode(append);
             setPendingExcel(info);
@@ -645,7 +647,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
         let workingSchema: ParsedSchema | null = append && parsedSchema ? parsedSchema : null;
         let lastWasDdlOnly = false;
 
-        for (const file of files) {
+        for (const file of validatedFiles) {
           const lower = file.name.toLowerCase();
           if (lower.endsWith('.sql') || lower.endsWith('.ddl') || lower.endsWith('.json')) {
             const text = await file.text();
@@ -773,6 +775,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
     }
     await clearOriginalBaselines();
     await wipeAllLocalSchemaBriefData();
+    await resetDuckDbRuntime();
     tableCsvsRef.current = {};
     setParsedSchema(null);
     setDdlText('');
@@ -1085,27 +1088,37 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--fg)] flex flex-col">
-      {/* FIXED 3-ZONE FULL-WIDTH STUDIO HEADER — Logo & right actions NEVER shift horizontally */}
-      <header className="sticky top-0 z-30 h-14 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs">
-        <div className="h-full w-full px-3 sm:px-6 grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-3">
-          {/* Left Zone: Anchored Brand Mark & Wordmark */}
-          <button
-            type="button"
-            onClick={() => handleTabSwitch('welcome')}
-            className="cursor-pointer inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0"
-          >
-            <SchemaBriefLogo size={26} />
-            <span className="text-[15px] sm:text-[16px] font-bold tracking-tight text-[var(--fg)]">
-              SchemaBrief
-            </span>
-          </button>
+      {/* LEAN SINGLE-ROW 3-ZONE TOPBAR — Logo | 5 Studio Tabs | Unified Workspace Menu + Primary CTA */}
+      <header className="sticky top-0 z-30 h-[52px] border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs">
+        <div className="h-full w-full px-3 sm:px-6 grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4">
+          {/* Left Zone: Brand Mark, Wordmark & Active Context */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('welcome')}
+              className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <SchemaBriefLogo size={24} />
+              <span className="text-[15px] font-bold tracking-tight text-[var(--fg)]">
+                SchemaBrief
+              </span>
+            </button>
+            {showWorkspace && parsedSchema?.sourceName && (
+              <div className="hidden xl:flex items-center gap-2 min-w-0 text-[12.5px] text-[var(--muted)]">
+                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
+                <span className="truncate max-w-[180px] text-[var(--fg)] font-medium">
+                  {parsedSchema.sourceName}
+                </span>
+              </div>
+            )}
+          </div>
 
-          {/* Center Zone: Anchored Desktop Workspace Tabs (never shifts logo or right bar) */}
+          {/* Center Zone: Anchored Desktop Studio Switcher */}
           <div className="h-full flex items-center justify-center min-w-0">
             {hasLoadedData && (
               <nav
                 aria-label="Workspace modes"
-                className="hidden md:flex items-center h-full gap-5 lg:gap-7 overflow-x-auto no-scrollbar"
+                className="hidden md:flex items-center h-full gap-5 lg:gap-6 overflow-x-auto no-scrollbar"
               >
                 {visibleTabs.map((tab) => {
                   const Icon = tab.icon;
@@ -1115,7 +1128,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
                       key={tab.id}
                       type="button"
                       onClick={() => handleTabSwitch(tab.id)}
-                      className={`cursor-pointer relative h-full inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap shrink-0 transition-colors ${
+                      className={`cursor-pointer relative h-full inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap shrink-0 transition-colors ${
                         active
                           ? 'text-[var(--fg)] font-semibold'
                           : 'text-[var(--muted)] hover:text-[var(--fg)]'
@@ -1133,55 +1146,30 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
             )}
           </div>
 
-          {/* Right Action Zone */}
-          <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSnapshotsOpen(true)}
-              title="Local auto-save, named snapshots & clear cache"
-              aria-label="Local workspace and snapshots"
-              className="cursor-pointer h-9 w-9 sm:w-auto sm:px-2.5 justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[12px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              {savingWorkspace ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
-              ) : (
-                <HardDrive className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-              )}
-              <span className="hidden lg:inline">
-                {snapshots.length > 0 ? `Snapshots (${snapshots.length})` : 'Local Save'}
-              </span>
-            </button>
+          {/* Right Zone: Unified Workspace Menu + Single Primary CTA */}
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            <WorkspaceMenu
+              hasLoadedData={hasLoadedData}
+              savingWorkspace={savingWorkspace}
+              snapshotsCount={snapshots.length}
+              themePreference={themePreference}
+              onSetThemePreference={setThemePreference}
+              onOpenLoad={() => openLoadModal(hasLoadedData)}
+              onOpenSnapshots={() => setSnapshotsOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenTrust={openTrust}
+            />
 
             <button
               type="button"
               onClick={() => openLoadModal(hasLoadedData)}
-              className="cursor-pointer h-9 px-2.5 sm:px-3.5 rounded-lg bg-[var(--accent)] text-white text-[12px] sm:text-[13px] font-semibold hover:brightness-105 inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+              className="cursor-pointer h-8 px-2.5 sm:px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-semibold hover:opacity-90 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               {hasLoadedData ? <Plus className="w-3.5 h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
-              <span className="sm:hidden">{hasLoadedData ? 'Add' : 'Load'}</span>
+              <span className="sm:hidden">{hasLoadedData ? 'Add' : 'Open'}</span>
               <span className="hidden sm:inline">
-                {hasLoadedData ? 'Add File / DB' : 'Load Data'}
+                {hasLoadedData ? 'Add File' : 'Open File'}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              title="Dialect, BYOK & workspace settings"
-              aria-label="Open settings"
-              className="cursor-pointer h-9 w-8 sm:w-9 inline-flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-alt)]"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="cursor-pointer h-9 w-8 sm:w-9 inline-flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-alt)]"
-            >
-              {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
         </div>
@@ -1327,81 +1315,91 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
                 }
               >
                 {activeTab === 'explore' && canRunQueries && (
-                  <LazyExploreView
-                    schema={analyzedSchema}
-                    activeTable={activeTable}
-                    persistedByTable={exploreByTable}
-                    onPersistTableState={handlePersistExploreTable}
-                    onSelectTable={setActiveTable}
-                    onTableMutated={handleTableMutated}
-                    onDerivedTableCreated={handleDerivedTableCreated}
-                    onQuickChartColumn={handleQuickChartColumn}
-                    onToast={toast}
-                  />
+                  <StudioErrorBoundary studioName="Explore Studio" resetKey={activeTable}>
+                    <LazyExploreView
+                      schema={analyzedSchema}
+                      activeTable={activeTable}
+                      persistedByTable={exploreByTable}
+                      onPersistTableState={handlePersistExploreTable}
+                      onSelectTable={setActiveTable}
+                      onTableMutated={handleTableMutated}
+                      onDerivedTableCreated={handleDerivedTableCreated}
+                      onQuickChartColumn={handleQuickChartColumn}
+                      onToast={toast}
+                    />
+                  </StudioErrorBoundary>
                 )}
 
                 {activeTab === 'visuals' && canRunQueries && (
-                  <LazyVisualsStudioView
-                    schema={analyzedSchema}
-                    activeTable={activeTable}
-                    persistedByTable={visualsByTable}
-                    onPersistTableState={handlePersistVisualsTable}
-                    onSelectTable={setActiveTable}
-                    quickChartRequest={quickChartRequest}
-                    onToast={toast}
-                  />
+                  <StudioErrorBoundary studioName="Visuals Studio" resetKey={activeTable}>
+                    <LazyVisualsStudioView
+                      schema={analyzedSchema}
+                      activeTable={activeTable}
+                      persistedByTable={visualsByTable}
+                      onPersistTableState={handlePersistVisualsTable}
+                      onSelectTable={setActiveTable}
+                      quickChartRequest={quickChartRequest}
+                      onToast={toast}
+                    />
+                  </StudioErrorBoundary>
                 )}
 
                 {activeTab === 'diff' && canRunQueries && (
-                  <LazyCompareDiffView
-                    schema={analyzedSchema}
-                    persistedState={diffState}
-                    onPersistState={handlePersistDiffState}
-                    onAddFile={() => openLoadModal(true)}
-                    onToast={toast}
-                  />
+                  <StudioErrorBoundary studioName="Compare Diff Studio" resetKey={activeTab}>
+                    <LazyCompareDiffView
+                      schema={analyzedSchema}
+                      persistedState={diffState}
+                      onPersistState={handlePersistDiffState}
+                      onAddFile={() => openLoadModal(true)}
+                      onToast={toast}
+                    />
+                  </StudioErrorBoundary>
                 )}
 
                 {activeTab === 'mix' && (
-                  <LazyMixMatchView
-                    schema={analyzedSchema}
-                    dark={dark}
-                    canRunQueries={canRunQueries}
-                    persistedState={mixState}
-                    onPersistState={handlePersistMixState}
-                    onAddFile={() => openLoadModal(true)}
-                    onBlendedTableCreated={handleBlendedTableCreated}
-                    onOpenSqlInLab={handleOpenSqlInLab}
-                    onExploreTable={(tableName) => {
-                      setActiveTable(tableName);
-                      handleTabSwitch('explore');
-                    }}
-                    onChartTable={(tableName) => {
-                      setActiveTable(tableName);
-                      handleTabSwitch('visuals');
-                    }}
-                    onDiffTable={(tableName) => {
-                      setActiveTable(tableName);
-                      handleTabSwitch('diff');
-                    }}
-                    onToast={toast}
-                  />
+                  <StudioErrorBoundary studioName="Mix & Match Studio" resetKey={activeTab}>
+                    <LazyMixMatchView
+                      schema={analyzedSchema}
+                      dark={dark}
+                      canRunQueries={canRunQueries}
+                      persistedState={mixState}
+                      onPersistState={handlePersistMixState}
+                      onAddFile={() => openLoadModal(true)}
+                      onBlendedTableCreated={handleBlendedTableCreated}
+                      onOpenSqlInLab={handleOpenSqlInLab}
+                      onExploreTable={(tableName) => {
+                        setActiveTable(tableName);
+                        handleTabSwitch('explore');
+                      }}
+                      onChartTable={(tableName) => {
+                        setActiveTable(tableName);
+                        handleTabSwitch('visuals');
+                      }}
+                      onDiffTable={(tableName) => {
+                        setActiveTable(tableName);
+                        handleTabSwitch('diff');
+                      }}
+                      onToast={toast}
+                    />
+                  </StudioErrorBoundary>
                 )}
 
                 {activeTab === 'query' && (
-                  <LazyQueryLabView
-                    schema={analyzedSchema}
-                    activeTable={activeTable}
-                    dialect={dialect}
-                    canRunQueries={canRunQueries}
-                    byok={byok}
-                    injectedSql={injectedSql}
-                    persistedState={queryLabState}
-                    onPersistState={handlePersistQueryLabState}
-                    onDialectChange={setDialect}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                    onToast={toast}
-                  />
+                  <StudioErrorBoundary studioName="Query Lab Studio" resetKey={activeTable}>
+                    <LazyQueryLabView
+                      schema={analyzedSchema}
+                      activeTable={activeTable}
+                      dialect={dialect}
+                      canRunQueries={canRunQueries}
+                      byok={byok}
+                      injectedSql={injectedSql}
+                      persistedState={queryLabState}
+                      onPersistState={handlePersistQueryLabState}
+                      onDialectChange={setDialect}
+                      onOpenSettings={() => setSettingsOpen(true)}
+                      onToast={toast}
+                    />
+                  </StudioErrorBoundary>
                 )}
               </Suspense>
             </div>
@@ -1409,68 +1407,15 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
         </div>
       )}
 
-      {/* Full-Width Minimal Footer with Crawlable Tool Links */}
-      <footer
-        className={`border-t border-[var(--border)] bg-[var(--surface)] ${
-          hasLoadedData ? 'pb-20 md:pb-0' : 'pb-0'
-        }`}
-      >
-        <div className="w-full px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[12px] text-[var(--muted)]">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-semibold text-[var(--fg)]">SchemaBrief</span>
-            <span aria-hidden="true">·</span>
-            <span>Browser-local DuckDB-Wasm workbench · zero files uploaded</span>
-          </div>
-
-          <nav aria-label="Tool routes" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <Link
-              to="/csv-dashboard"
-              onClick={() => hasLoadedData && handleTabSwitch('visuals')}
-              className="text-[var(--muted)] hover:text-[var(--fg)] transition-colors whitespace-nowrap"
-            >
-              CSV Dashboard
-            </Link>
-            <Link
-              to="/data-diff"
-              onClick={() => hasLoadedData && tableCount >= 2 && handleTabSwitch('diff')}
-              className="text-[var(--muted)] hover:text-[var(--fg)] transition-colors whitespace-nowrap"
-            >
-              Data Diff
-            </Link>
-            <Link
-              to="/vlookup-online"
-              onClick={() => hasLoadedData && tableCount >= 2 && handleTabSwitch('mix')}
-              className="text-[var(--muted)] hover:text-[var(--fg)] transition-colors whitespace-nowrap"
-            >
-              Merge &amp; VLOOKUP
-            </Link>
-            <Link
-              to="/ddl-visualizer"
-              onClick={() => hasLoadedData && handleTabSwitch('mix')}
-              className="text-[var(--muted)] hover:text-[var(--fg)] transition-colors whitespace-nowrap"
-            >
-              Schema Map
-            </Link>
-            <Link
-              to="/text-to-sql"
-              onClick={() => hasLoadedData && handleTabSwitch('query')}
-              className="text-[var(--muted)] hover:text-[var(--fg)] transition-colors whitespace-nowrap"
-            >
-              SQL Lab
-            </Link>
-            <span aria-hidden="true" className="text-[var(--border-strong)]">
-              |
-            </span>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="cursor-pointer text-[var(--muted)] hover:text-[var(--fg)] transition-colors whitespace-nowrap"
-            >
-              {dark ? 'Light theme' : 'Dark theme'}
-            </button>
-          </nav>
-        </div>
-      </footer>
+      {/* Restrained Editorial Footer (full trust links on landing; slim status strip in workspace) */}
+      <AppFooter
+        compactMode={showWorkspace}
+        hasLoadedData={hasLoadedData}
+        tableCount={tableCount}
+        activeTableName={activeTable || parsedSchema?.sourceName}
+        onOpenTrust={openTrust}
+        onNavigateTab={handleTabSwitch}
+      />
 
       {/* Mobile Bottom Navigation (<768px) */}
       {hasLoadedData && visibleTabs.length > 0 && (
@@ -1566,6 +1511,13 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
           />
         </Suspense>
       )}
+      {/* Trust, Privacy, Analytics Opt-Out, Docs, Changelog & Support Modal */}
+      <TrustCenterModal
+        open={trustModal.open}
+        initialTab={trustModal.tab}
+        onClose={() => setTrustModal((prev) => ({ ...prev, open: false }))}
+        onToast={toast}
+      />
     </div>
   );
 }

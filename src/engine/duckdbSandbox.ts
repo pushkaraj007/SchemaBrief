@@ -21,9 +21,37 @@ import {
   type DuckDbModule,
 } from './duckdbTypes.ts';
 
+import { FILE_GUARD_LIMITS, neutralizeSpreadsheetFormula } from './fileGuards.ts';
+
 let dbInstance: AsyncDuckDB | null = null;
 let connInstance: AsyncDuckDBConnection | null = null;
+let workerInstance: Worker | null = null;
 let initPromise: Promise<AsyncDuckDBConnection> | null = null;
+
+/**
+ * Safely tears down the DuckDB-Wasm worker and resets cached connection state.
+ * Call after an OOM/worker crash or full local workspace wipe.
+ */
+export async function resetDuckDbRuntime(): Promise<void> {
+  const oldWorker = workerInstance;
+  const oldDb = dbInstance;
+  dbInstance = null;
+  connInstance = null;
+  workerInstance = null;
+  initPromise = null;
+  try {
+    if (oldDb && 'terminate' in oldDb && typeof (oldDb as { terminate?: () => Promise<void> }).terminate === 'function') {
+      await (oldDb as { terminate: () => Promise<void> }).terminate();
+    }
+  } catch {
+    // Ignore teardown errors on already-crashed workers
+  }
+  try {
+    oldWorker?.terminate();
+  } catch {
+    // Ignore terminate errors
+  }
+}
 
 export async function getDuckDbConnection(): Promise<AsyncDuckDBConnection> {
   if (connInstance) return connInstance;
@@ -41,6 +69,13 @@ export async function getDuckDbConnection(): Promise<AsyncDuckDBConnection> {
       new Blob([`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' }),
     );
     const worker = new Worker(workerBlobUrl);
+    worker.onerror = () => {
+      // Clear stale runtime references so the next query cleanly re-initializes
+      connInstance = null;
+      dbInstance = null;
+      workerInstance = null;
+      initPromise = null;
+    };
     const logger =
       typeof duckdb.VoidLogger === 'function'
         ? new duckdb.VoidLogger()
@@ -50,6 +85,7 @@ export async function getDuckDbConnection(): Promise<AsyncDuckDBConnection> {
     URL.revokeObjectURL(workerBlobUrl);
 
     const conn = await db.connect();
+    workerInstance = worker;
     dbInstance = db;
     connInstance = conn;
     return conn;
@@ -119,10 +155,29 @@ export function normalizeDuckDbCellValue(val: unknown, fieldTypeStr = ''): unkno
   return val;
 }
 
-export async function executeDuckDbSql(sql: string, maxRows = 250): Promise<DuckDbQueryResult> {
+export async function executeDuckDbSql(
+  sql: string,
+  maxRows = 250,
+  timeoutMs: number = FILE_GUARD_LIMITS.defaultQueryTimeoutMs,
+): Promise<DuckDbQueryResult> {
   const conn = await getDuckDbConnection();
   const started = performance.now();
-  const arrowTable = await conn.query(sql);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const arrowTable = await Promise.race([
+    conn.query(sql),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        void resetDuckDbRuntime();
+        reject(
+          new Error(
+            `Query timed out after ${Math.round(timeoutMs / 1000)}s and the local engine was reset. Add a LIMIT or filter to narrow the query.`,
+          ),
+        );
+      }, timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
   const elapsedMs = Math.max(1, Math.round(performance.now() - started));
 
   const fields = arrowTable.schema.fields;
@@ -152,7 +207,7 @@ export async function executeDuckDbSql(sql: string, maxRows = 250): Promise<Duck
 
 function escapeCsvField(v: unknown): string {
   if (v === null || v === undefined) return '';
-  const s = String(v);
+  const s = String(neutralizeSpreadsheetFormula(String(v)));
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

@@ -34,15 +34,15 @@ function readThemeTokens(): ThemeTokens {
   const styles = getComputedStyle(document.documentElement);
   const get = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
   return {
-    bg: get('--bg', '#FFFFFF'),
-    surface: get('--surface', '#F8F9FA'),
-    surfaceAlt: get('--surface-alt', '#F0F4F9'),
-    fg: get('--fg', '#1F1F1F'),
-    muted: get('--muted', '#5F6368'),
-    border: get('--border', '#E3E7ED'),
-    borderStrong: get('--border-strong', '#C7CFD9'),
-    accent: get('--accent', '#1A73E8'),
-    accentText: get('--accent-text', '#1557B0'),
+    bg: get('--bg', '#FAFAF9'),
+    surface: get('--surface', '#FFFFFF'),
+    surfaceAlt: get('--surface-alt', '#F4F4F2'),
+    fg: get('--fg', '#18181B'),
+    muted: get('--muted', '#57534E'),
+    border: get('--border', '#E7E5E4'),
+    borderStrong: get('--border-strong', '#D6D3D1'),
+    accent: get('--accent', '#0F766E'),
+    accentText: get('--accent-text', '#115E59'),
     fontSans: get('--font-sans', 'Plus Jakarta Sans, system-ui, -apple-system, sans-serif'),
     fontMono: get('--font-mono', 'JetBrains Mono, ui-monospace, monospace'),
   };

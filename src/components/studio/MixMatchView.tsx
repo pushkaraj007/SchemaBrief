@@ -448,7 +448,7 @@ export function MixMatchView({
         <button
           type="button"
           onClick={onAddFile}
-          className="cursor-pointer min-h-[44px] px-5 rounded-lg bg-[var(--accent)] text-white text-[13.5px] font-semibold hover:brightness-105 inline-flex items-center gap-2"
+          className="cursor-pointer min-h-[44px] px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13.5px] font-semibold hover:brightness-105 inline-flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
           <span>Add Second File / Database</span>
@@ -948,7 +948,7 @@ export function MixMatchView({
                   type="button"
                   disabled={savingTable || !saveTableName.trim()}
                   onClick={() => void handleSaveBlendedTable()}
-                  className="cursor-pointer min-h-[40px] px-4 rounded-lg bg-[var(--accent)] text-white text-[13px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="cursor-pointer min-h-[40px] px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   {savingTable ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
@@ -15,6 +16,8 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
+
+import { resolveClientRouteSeo } from '../../seo/clientRouteSeo.ts';
 
 export type StudioTab = 'welcome' | 'explore' | 'visuals' | 'diff' | 'mix' | 'query';
 
@@ -50,6 +53,8 @@ CREATE TABLE orders (
 const WORKFLOW_ITEMS: ReadonlyArray<{
   index: string;
   title: string;
+  href: string;
+  cta: string;
   problem: string;
   outcome: string;
   output: string;
@@ -58,16 +63,20 @@ const WORKFLOW_ITEMS: ReadonlyArray<{
   {
     index: '01.',
     title: 'Profile, Clean & Pivot Raw Exports',
+    href: '/clean-csv',
+    cta: 'Open Data Cleaner',
     problem:
       'Open messy CSVs, multi-sheet Excel workbooks, Parquet, or SQLite files and inspect column histograms, null rates, and types immediately.',
     outcome:
-      'Add calculated formula columns, run reversible 1-click cleaning (trim, case, cast, fill nulls), and build Excel-style pivot tables.',
+      'Clean inside Source-Locked working copies with audited Smart Fill, SQL recipes, formula columns, and Excel-style pivot tables.',
     output: 'Clean CSV & Excel (.xlsx)',
     icon: Table2,
   },
   {
     index: '02.',
     title: 'Catch Financial & Schema Drifts (Diff)',
+    href: '/data-diff',
+    cta: 'Open Data Diff',
     problem:
       'Compare monthly reports, vendor drops, or database snapshots side-by-side without fragile spreadsheet formulas.',
     outcome:
@@ -78,6 +87,8 @@ const WORKFLOW_ITEMS: ReadonlyArray<{
   {
     index: '03.',
     title: 'Merge & Lookup Tables Without Broken Formulas',
+    href: '/vlookup-online',
+    cta: 'Open Merge & VLOOKUP',
     problem:
       'Combine spreadsheets or tables across one or more columns—even when headers differ—using exact, range, or partial text matching.',
     outcome:
@@ -88,6 +99,8 @@ const WORKFLOW_ITEMS: ReadonlyArray<{
   {
     index: '04.',
     title: 'Cross-Filtering Charts & Executive Exports',
+    href: '/csv-dashboard',
+    cta: 'Open Dashboard Builder',
     problem:
       'Turn any loaded or blended table into a resizable dashboard with global filters and instant click-to-cross-filter bars.',
     outcome:
@@ -98,6 +111,8 @@ const WORKFLOW_ITEMS: ReadonlyArray<{
   {
     index: '05.',
     title: 'Relationship Map & Portable SQL Lab',
+    href: '/text-to-sql',
+    cta: 'Open SQL Lab',
     problem:
       'Understand unfamiliar schemas by mapping table links, history shadow tables, and many-to-many duplicate-key join traps visually.',
     outcome:
@@ -124,6 +139,11 @@ const FAQ_ITEMS: ReadonlyArray<{ question: string; answer: string }> = [
       'When duplicate keys exist in both tables, standard joins multiply rows and double-count totals. Before merging, SchemaBrief checks key uniqueness, warns if rows will multiply, lets you keep only the First or Last match (like VLOOKUP or XLOOKUP), and fills missing values cleanly.',
   },
   {
+    question: 'Can I safely clean data without overwriting my original Excel or CSV rows?',
+    answer:
+      'Yes. Newly loaded tables open in read-only Source Locked mode by default. You can duplicate a working copy or unlock Sandbox Edit mode, review every Applied Step and copyable SQL recipe, tag estimated fills with an audit flag column, compare Cleaned vs. Original in Table Diff, or reset to the original baseline in one click.',
+  },
+  {
     question: 'Where are auto-saved workspaces and named snapshots stored?',
     answer:
       'Workspaces and named snapshots are saved exclusively in your browser’s local IndexedDB storage so your work survives refreshes without an account. You can export your data or wipe all local browser storage in one click at any time.',
@@ -132,6 +152,11 @@ const FAQ_ITEMS: ReadonlyArray<{ question: string; answer: string }> = [
     question: 'What export formats are supported for sharing work with a team?',
     answer:
       'You can export individual charts as crisp 2x PNG or vector SVG, export full dashboards as PNG, standalone HTML reports, or print-ready PDFs, and download cleaned tables, pivots, diffs, or joins as CSV, Excel (.xlsx), or formatted SQL.',
+  },
+  {
+    question: 'Does SchemaBrief handle international dates, currencies, and messy ERP exports?',
+    answer:
+      'Yes. The ingestion parser automatically skips report title banners, strips Grand Total and Subtotal rows, converts spreadsheet errors (#N/A, #DIV/0!, #REF!) to true SQL NULLs, preserves leading-zero IDs, and recognizes ISO, MDY, and DMY dates plus currencies such as USD, EUR, GBP, CHF, JPY, and INR.',
   },
 ];
 
@@ -147,8 +172,12 @@ export function WelcomeLanding({
   onNavigateTab,
   onClearData,
 }: WelcomeLandingProps) {
+  const location = useLocation();
+  const routeSeo = resolveClientRouteSeo(location.pathname);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [inputMode, setInputMode] = useState<'files' | 'sql'>('files');
+  const [inputMode, setInputMode] = useState<'files' | 'sql'>(
+    location.pathname.startsWith('/ddl-visualizer') ? 'sql' : 'files',
+  );
   const [dragActive, setDragActive] = useState(false);
   const [draftSql, setDraftSql] = useState('');
 
@@ -179,7 +208,7 @@ export function WelcomeLanding({
               <button
                 type="button"
                 onClick={() => onNavigateTab('explore')}
-                className="cursor-pointer min-h-[42px] sm:min-h-[38px] px-4 rounded-lg bg-[var(--accent)] text-white text-[13px] font-medium hover:brightness-105 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="cursor-pointer min-h-[42px] sm:min-h-[38px] px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:brightness-105 inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Table2 className="w-4 h-4" />
                 <span>Open Explore</span>
@@ -231,12 +260,10 @@ export function WelcomeLanding({
               <span>Zero uploads</span>
             </div>
             <h1 className="text-[32px] sm:text-[40px] lg:text-[44px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--fg)] text-balance">
-              Inspect, diff, and join real spreadsheets &amp; databases in seconds.
+              {routeSeo.h1}
             </h1>
             <p className="text-[15px] sm:text-[16px] leading-[1.65] text-[var(--muted)] max-w-[54ch]">
-              Drop one file for column histograms, inline cleaning, pivot tables, and
-              cross-filtering visuals—or drop multiple files to compare changes and merge tables
-              without fragile VLOOKUP formulas or duplicate-row bugs.
+              {routeSeo.subtitle}
             </p>
           </div>
 
@@ -370,7 +397,7 @@ export function WelcomeLanding({
                         </p>
                       </div>
                       <div className="pt-1">
-                        <span className="inline-flex items-center justify-center min-h-[42px] px-5 rounded-lg bg-[var(--accent)] text-white text-[13.5px] font-semibold hover:brightness-105">
+                        <span className="inline-flex items-center justify-center min-h-[42px] px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13.5px] font-semibold hover:brightness-105">
                           Choose Files from Device
                         </span>
                       </div>
@@ -411,7 +438,7 @@ export function WelcomeLanding({
                     type="button"
                     disabled={!draftSql.trim()}
                     onClick={() => onApplyDdl(draftSql)}
-                    className="cursor-pointer w-full sm:w-auto min-h-[42px] px-5 rounded-lg bg-[var(--accent)] text-white text-[13.5px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center justify-center gap-2"
+                    className="cursor-pointer w-full sm:w-auto min-h-[42px] px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13.5px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center justify-center gap-2"
                   >
                     <span>Map SQL Relationships</span>
                     <ArrowRight className="w-4 h-4" />
@@ -484,8 +511,14 @@ export function WelcomeLanding({
                 </div>
 
                 <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[12px]">
-                  <span className="text-[var(--muted)]">Output</span>
-                  <span className="font-mono font-medium text-[var(--fg)] truncate">
+                  <Link
+                    to={item.href}
+                    className="font-medium text-[var(--accent-text)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <span>{item.cta}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                  <span className="font-mono font-medium text-[var(--muted)] truncate">
                     {item.output}
                   </span>
                 </div>
@@ -513,18 +546,50 @@ export function WelcomeLanding({
             </div>
 
             <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-[var(--muted)]">Network uploads</span>
+              <Link
+                to="/csv-profiler"
+                className="font-medium text-[var(--accent-text)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span>Open Profiler</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
               <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                 0 bytes
               </span>
             </div>
           </article>
         </div>
+
+        {/* Clean Direct Links Row for High-Intent Search Workflows */}
+        <nav
+          aria-label="Direct data workbench tools"
+          className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-[var(--muted)]"
+        >
+          <span className="font-semibold text-[var(--fg)]">Direct tools:</span>
+          <Link to="/clean-csv" className="hover:text-[var(--accent-text)] transition-colors">
+            Clean CSV &amp; Excel
+          </Link>
+          <Link to="/csv-profiler" className="hover:text-[var(--accent-text)] transition-colors">
+            CSV Viewer &amp; Pivot
+          </Link>
+          <Link to="/excel-to-sql" className="hover:text-[var(--accent-text)] transition-colors">
+            Excel &amp; CSV to SQL
+          </Link>
+          <Link to="/ddl-visualizer" className="hover:text-[var(--accent-text)] transition-colors">
+            SQL DDL Visualizer
+          </Link>
+          <Link to="/data-diff" className="hover:text-[var(--accent-text)] transition-colors">
+            Table Diff
+          </Link>
+          <Link to="/vlookup-online" className="hover:text-[var(--accent-text)] transition-colors">
+            Visual VLOOKUP
+          </Link>
+        </nav>
       </section>
 
       {/* Section 3: Technical Architecture & Frequently Asked Questions (Matches FAQPage JSON-LD) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 pt-10 border-t border-[var(--border)]">
-        <div className="lg:col-span-4 space-y-3">
+        <div className="lg:col-span-4 space-y-2.5">
           <h2 className="text-[20px] sm:text-[24px] font-bold tracking-[-0.02em] text-[var(--fg)] text-balance">
             How it works &amp; common questions
           </h2>

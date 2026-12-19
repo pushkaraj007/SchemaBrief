@@ -1,68 +1,38 @@
 import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT_DIR, loadServerConfig } from './server/config.ts';
+import { createErrorHandler } from './server/errorHandler.ts';
 import {
-  buildSitemapXml,
-  injectRouteSeoMeta,
-  resolveCanonicalOrigin,
-} from './server/seoMeta.ts';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const PORT = Number(process.env.PORT) || 3000;
-
-function resolveRequestOrigin(req: express.Request): string {
-  return resolveCanonicalOrigin({
-    explicitPublicUrl: process.env.CANONICAL_URL || process.env.PUBLIC_APP_URL,
-    envAppUrl: process.env.APP_URL,
-    forwardedProto: req.headers['x-forwarded-proto'] as string | undefined,
-    forwardedHost: req.headers['x-forwarded-host'] as string | undefined,
-    host: req.get('host'),
-    protocol: req.protocol,
-    nodeEnv: process.env.NODE_ENV,
-    port: PORT,
-  });
-}
+  applySecurityHeaders,
+  attachRequestId,
+  sendCompressedText,
+  structuredRequestLogger,
+} from './server/middleware.ts';
+import {
+  buildHtmlDiscoveryHeaders,
+  registerCoreRoutes,
+  resolveRequestOrigin,
+} from './server/routes.ts';
+import { injectRouteSeoMeta } from './server/seoMeta.ts';
 
 async function startServer() {
+  const config = loadServerConfig();
   const app = express();
+
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  // Security headers (strictly browser-local workbench)
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
+  // Core middleware pipeline (zero user data logged, iframe-safe CSP)
+  app.use(attachRequestId());
+  app.use(applySecurityHeaders(config.isProduction));
+  app.use(structuredRequestLogger(config.isProduction));
 
-  app.get('/robots.txt', (req, res) => {
-    const origin = resolveRequestOrigin(req);
-    const body = ['User-agent: *', 'Allow: /', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
-    res
-      .status(200)
-      .setHeader('Content-Type', 'text/plain; charset=utf-8')
-      .setHeader('Cache-Control', 'public, max-age=300')
-      .send(body);
-  });
+  // Redirects, crawler discovery endpoints, manifest, and /api/health
+  registerCoreRoutes(app, config);
 
-  app.get('/sitemap.xml', (req, res) => {
-    const origin = resolveRequestOrigin(req);
-    res
-      .status(200)
-      .setHeader('Content-Type', 'application/xml; charset=utf-8')
-      .setHeader('Cache-Control', 'public, max-age=300')
-      .send(buildSitemapXml(origin));
-  });
-
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'schemabrief', timestamp: new Date().toISOString() });
-  });
-
-  // SPA serving with per-route SSR SEO meta injection
-  if (process.env.NODE_ENV !== 'production') {
+  // SPA serving with per-route SSR SEO meta + semantic <noscript> injection
+  if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
@@ -76,27 +46,30 @@ async function startServer() {
 
     app.use('*', async (req, res, next) => {
       try {
-        const origin = resolveRequestOrigin(req);
-        const rawTemplate = await fs.readFile(path.join(__dirname, 'index.html'), 'utf-8');
+        const origin = resolveRequestOrigin(req, config);
+        const rawTemplate = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf-8');
         const withSeo = injectRouteSeoMeta(
           rawTemplate,
           req.originalUrl,
           origin,
-          process.env.GOOGLE_SITE_VERIFICATION,
+          config.googleSiteVerification,
         );
         const transformed = await vite.transformIndexHtml(req.originalUrl, withSeo);
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'public, max-age=60')
-          .end(transformed);
+        sendCompressedText(
+          req,
+          res,
+          transformed,
+          'text/html; charset=utf-8',
+          'public, max-age=60',
+          buildHtmlDiscoveryHeaders(req.originalUrl, origin),
+        );
       } catch (err) {
         vite.ssrFixStacktrace(err as Error);
         next(err);
       }
     });
   } else {
-    const distDir = path.join(__dirname, 'dist');
+    const distDir = path.join(ROOT_DIR, 'dist');
     const prodTemplate = await fs.readFile(path.join(distDir, 'index.html'), 'utf-8');
     app.use(
       '/assets',
@@ -107,27 +80,66 @@ async function startServer() {
     );
     app.use(express.static(distDir, { index: false, maxAge: '1h' }));
     app.get('*', (req, res) => {
-      const origin = resolveRequestOrigin(req);
+      const origin = resolveRequestOrigin(req, config);
       const html = injectRouteSeoMeta(
         prodTemplate,
         req.originalUrl,
         origin,
-        process.env.GOOGLE_SITE_VERIFICATION,
+        config.googleSiteVerification,
       );
-      res
-        .status(200)
-        .setHeader('Content-Type', 'text/html; charset=utf-8')
-        .setHeader('Cache-Control', 'public, max-age=300')
-        .send(html);
+      sendCompressedText(
+        req,
+        res,
+        html,
+        'text/html; charset=utf-8',
+        'public, max-age=300, stale-while-revalidate=600',
+        buildHtmlDiscoveryHeaders(req.originalUrl, origin),
+      );
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SchemaBrief server running on http://localhost:${PORT}`);
+  // Centralized error handler (registered last)
+  app.use(createErrorHandler(config.isProduction));
+
+  const server = app.listen(config.port, '0.0.0.0', () => {
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        service: 'schemabrief',
+        version: config.appVersion,
+        env: config.nodeEnv,
+        message: `SchemaBrief server listening on http://localhost:${config.port}`,
+      }),
+    );
   });
+
+  // Graceful shutdown for clean container/process restarts
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(JSON.stringify({ level: 'info', message: `Received ${signal}, shutting down...` }));
+    const forceTimer = setTimeout(() => process.exit(1), 8_000);
+    forceTimer.unref();
+    server.close((err) => {
+      if (err) {
+        console.error(JSON.stringify({ level: 'error', message: err.message }));
+        process.exit(1);
+      }
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start SchemaBrief server:', err);
+  console.error(
+    JSON.stringify({
+      level: 'fatal',
+      message: err instanceof Error ? err.message : String(err),
+    }),
+  );
   process.exit(1);
 });

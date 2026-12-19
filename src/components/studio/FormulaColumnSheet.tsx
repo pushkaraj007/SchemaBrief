@@ -824,7 +824,7 @@ export function FormulaColumnSheet({
             type="button"
             disabled={saving || !colName.trim() || !activeFormula.trim() || Boolean(previewError)}
             onClick={() => void handleAddColumn()}
-            className="cursor-pointer min-h-[42px] px-5 rounded-lg bg-[var(--accent)] text-white text-[13px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center gap-1.5"
+            className="cursor-pointer min-h-[42px] px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center gap-1.5"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             <span>Add Column</span>

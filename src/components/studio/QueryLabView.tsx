@@ -1373,7 +1373,7 @@ export function QueryLabView({
                                 setManualSqlOverride(true);
                                 void handleRunSql(snip.sql);
                               }}
-                              className="cursor-pointer flex-1 h-7 px-2 rounded bg-[var(--accent)] text-white text-[11.5px] font-medium hover:brightness-105 inline-flex items-center justify-center gap-1"
+                              className="cursor-pointer flex-1 h-7 px-2 rounded bg-[var(--accent)] text-[var(--accent-fg)] text-[11.5px] font-medium hover:brightness-105 inline-flex items-center justify-center gap-1"
                             >
                               <Play className="w-3 h-3" />
                               <span>Run</span>
@@ -1510,7 +1510,7 @@ export function QueryLabView({
                     ? 'Run SQL locally in DuckDB-Wasm (Ctrl/Cmd + Enter)'
                     : 'Schema-only (DDL) loaded — upload CSV/Excel rows to execute live'
                 }
-                className="cursor-pointer h-8 px-3.5 rounded-lg bg-[var(--accent)] text-white text-[12.5px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="cursor-pointer h-8 px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-semibold hover:brightness-105 disabled:opacity-45 inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 {running ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1542,7 +1542,7 @@ export function QueryLabView({
                 type="button"
                 disabled={!snippetNameDraft.trim() || !sqlText.trim()}
                 onClick={handleSaveSnippet}
-                className="cursor-pointer h-8 px-3 rounded-lg bg-[var(--accent)] text-white text-[12px] font-semibold disabled:opacity-45"
+                className="cursor-pointer h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-semibold disabled:opacity-45"
               >
                 Save Locally
               </button>
@@ -1589,7 +1589,7 @@ export function QueryLabView({
                   type="button"
                   disabled={aiLoading || !aiPrompt.trim()}
                   onClick={() => void handleGenerateByok()}
-                  className="cursor-pointer h-9 px-3.5 rounded-lg bg-[var(--accent)] text-white text-[12.5px] font-medium disabled:opacity-45 inline-flex items-center gap-1.5"
+                  className="cursor-pointer h-9 px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-medium disabled:opacity-45 inline-flex items-center gap-1.5"
                 >
                   {aiLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Generate</span>
@@ -1901,7 +1901,7 @@ export function QueryLabView({
                                   setManualSqlOverride(true);
                                   void handleRunSql(item.sql);
                                 }}
-                                className="cursor-pointer h-7 px-2 rounded bg-[var(--accent)] text-white text-[11px] font-sans font-medium hover:brightness-105"
+                                className="cursor-pointer h-7 px-2 rounded bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-sans font-medium hover:brightness-105"
                               >
                                 Re-run
                               </button>

@@ -252,7 +252,7 @@ export function CompareDiffView({
         <button
           type="button"
           onClick={onAddFile}
-          className="cursor-pointer min-h-[44px] px-5 rounded-lg bg-[var(--accent)] text-white text-[13.5px] font-semibold hover:brightness-105 inline-flex items-center gap-2"
+          className="cursor-pointer min-h-[44px] px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13.5px] font-semibold hover:brightness-105 inline-flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
           <span>Add Second File / Database</span>
@@ -550,7 +550,7 @@ export function CompareDiffView({
                 <button
                   type="button"
                   onClick={() => handleExportDiscrepancies('xlsx')}
-                  className="cursor-pointer min-h-[36px] px-3 rounded-lg bg-[var(--accent)] text-white text-[12px] font-medium hover:brightness-105 inline-flex items-center gap-1.5"
+                  className="cursor-pointer min-h-[36px] px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium hover:brightness-105 inline-flex items-center gap-1.5"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>Export Diff (.xlsx)</span>

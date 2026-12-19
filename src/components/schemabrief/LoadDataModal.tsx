@@ -299,7 +299,7 @@ export function LoadDataModal({
                         type="button"
                         disabled={loadingFile || selectedSheets.length === 0}
                         onClick={() => onConfirmExcelSheets([...selectedSheets], appendMode)}
-                        className="cursor-pointer h-9 px-4 rounded-md bg-[var(--accent)] text-white text-[13px] font-medium hover:brightness-105 disabled:opacity-45 inline-flex items-center gap-2"
+                        className="cursor-pointer h-9 px-4 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:brightness-105 disabled:opacity-45 inline-flex items-center gap-2"
                       >
                         {loadingFile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         <span>
@@ -427,7 +427,7 @@ export function LoadDataModal({
                     onApplyDdl(draftDdl);
                     onClose();
                   }}
-                  className="cursor-pointer h-9 px-4 rounded-md bg-[var(--accent)] text-white text-[13px] font-medium hover:brightness-105"
+                  className="cursor-pointer h-9 px-4 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:brightness-105"
                 >
                   Parse schema
                 </button>
@@ -488,7 +488,7 @@ export function LoadDataModal({
                     onLoadDemo();
                     onClose();
                   }}
-                  className="cursor-pointer h-10 px-4 rounded-lg bg-[var(--accent)] text-white text-[13px] font-medium hover:brightness-105"
+                  className="cursor-pointer h-10 px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[13px] font-medium hover:brightness-105"
                 >
                   Load 3-file sample pack
                 </button>

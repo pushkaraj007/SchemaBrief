@@ -55,9 +55,9 @@ export function DataCatalogSidebar({
   const blendedTables = schema.tables.filter((t) => t.isVirtualView);
 
   return (
-    <aside className="w-[264px] max-w-[85vw] h-full border-r border-[var(--border)] bg-[var(--surface)] flex flex-col">
+    <aside className="w-[248px] max-w-[85vw] h-full border-r border-[var(--border)] bg-[var(--surface)] flex flex-col">
       {/* Catalog Header */}
-      <div className="h-12 px-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+      <div className="h-11 px-3 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Database className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
           <span className="text-[13px] font-semibold text-[var(--fg)] truncate">
@@ -80,14 +80,14 @@ export function DataCatalogSidebar({
       </div>
 
       {/* Add File / Sheet CTA */}
-      <div className="p-3 border-b border-[var(--border)] shrink-0">
+      <div className="p-2.5 border-b border-[var(--border)] shrink-0">
         <button
           type="button"
           onClick={onAddFile}
-          className="cursor-pointer w-full min-h-[40px] px-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg)]/60 hover:border-[var(--accent)] hover:text-[var(--accent-text)] text-[12.5px] font-medium text-[var(--fg)] inline-flex items-center justify-center gap-1.5"
+          className="cursor-pointer w-full h-9 px-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg)]/60 hover:border-[var(--accent)] hover:text-[var(--accent-text)] text-[12.5px] font-medium text-[var(--fg)] inline-flex items-center justify-center gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add File / Sheet / DB</span>
+          <span>Add File or Sheet</span>
         </button>
       </div>
 

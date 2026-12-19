@@ -18,7 +18,6 @@ import { StudioErrorBoundary } from '../components/StudioErrorBoundary.tsx';
 import { TrustCenterModal, type TrustTabId } from '../components/TrustCenterModal.tsx';
 import { WorkspaceMenu } from '../components/WorkspaceMenu.tsx';
 import { SchemaBriefLogo } from '../components/studio/SchemaBriefLogo.tsx';
-import { TabExplainerBanner } from '../components/studio/TabExplainerBanner.tsx';
 import { WelcomeLanding, type StudioTab } from '../components/studio/WelcomeLanding.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { parseSchemaInput } from '../engine/ddlParser.ts';
@@ -81,11 +80,9 @@ import {
   deleteNamedSnapshot,
   listNamedSnapshots,
   loadActiveWorkspace,
-  loadDismissedTabTips,
   loadNamedSnapshot,
   renameNamedSnapshot,
   saveActiveWorkspace,
-  saveDismissedTabTips,
   wipeAllLocalSchemaBriefData,
   type PersistedDiffState,
   type PersistedMixState,
@@ -142,34 +139,6 @@ interface NavTabDef {
   mobileLabel: string;
   icon: typeof Table2;
 }
-
-const TAB_EXPLAINERS: Record<StudioTabId, { title: string; description: string }> = {
-  explore: {
-    title: 'Explore Studio',
-    description:
-      'Inspect column histograms, click any cell to edit, add new rows locally, run smart data cleaning with before/after value fitting and Undo, or build pivot tables and formula columns.',
-  },
-  visuals: {
-    title: 'Visuals Studio',
-    description:
-      'Build interactive dashboards that stay saved locally. Drag card headers to reorder, drag right or bottom grips to resize, and click any bar to cross-filter.',
-  },
-  diff: {
-    title: 'Table Diff',
-    description:
-      'Compare any two files or versions side-by-side to catch added, removed, and modified cells along with exact numeric deltas.',
-  },
-  mix: {
-    title: 'Merge, Lookup & Relationship Map',
-    description:
-      'Combine two tables cleanly (like Excel VLOOKUP/XLOOKUP or Power Query Merge), catch duplicate keys before rows multiply, save merged results as a live table, or browse the visual Relationship Map.',
-  },
-  sql: {
-    title: 'Query Lab SQL IDE',
-    description:
-      'Browse tables and insert columns on the left, build queries visually or write DuckDB SQL directly, format, save reusable snippets, and track query history with live execution timers.',
-  },
-};
 
 function mapStudioTabToId(tab: StudioTab): StudioTabId {
   if (tab === 'query') return 'sql';
@@ -236,11 +205,6 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [snapshots, setSnapshots] = useState<WorkspaceSnapshotMeta[]>([]);
-
-  // Dismissible per-tab explainer banners
-  const [dismissedTips, setDismissedTips] = useState<Record<StudioTabId, boolean>>(() =>
-    loadDismissedTabTips(),
-  );
 
   // Track hydration completion so auto-save never overwrites stored data before initial load finishes
   const hydrationReadyRef = useRef(false);
@@ -788,7 +752,6 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
     setSnapshots([]);
     setAutoSaveBytes(0);
     setLastSavedAt(null);
-    setDismissedTips(loadDismissedTabTips());
     setSidebarOpen(false);
     setActiveTab('welcome');
     toast('All local files, workspaces, and snapshots wiped from browser.', 'success');
@@ -1029,25 +992,8 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
     toast('Reset column labels.', 'success');
   }, [toast]);
 
-  const handleDismissTabTip = useCallback((tabId: StudioTabId) => {
-    setDismissedTips((prev) => {
-      const next = { ...prev, [tabId]: true };
-      saveDismissedTabTips(next);
-      return next;
-    });
-  }, []);
-
   const handleRestoreTabGuides = useCallback(() => {
-    const reset: Record<StudioTabId, boolean> = {
-      explore: false,
-      visuals: false,
-      diff: false,
-      mix: false,
-      sql: false,
-    };
-    saveDismissedTabTips(reset);
-    setDismissedTips(reset);
-    toast('Restored all tab guides.', 'info');
+    toast('Workspace guides are minimized to keep the data canvas focused.', 'info');
   }, [toast]);
 
   const handlePersistExploreTable = useCallback(
@@ -1083,16 +1029,18 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
   }, []);
 
   const showWorkspace = hasLoadedData && activeTab !== 'welcome';
-  const currentTabId = mapStudioTabToId(activeTab);
-  const currentExplainer = TAB_EXPLAINERS[currentTabId];
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--fg)] flex flex-col">
-      {/* LEAN SINGLE-ROW 3-ZONE TOPBAR — Logo | 5 Studio Tabs | Unified Workspace Menu + Primary CTA */}
-      <header className="sticky top-0 z-30 h-[52px] border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs">
-        <div className="h-full w-full px-3 sm:px-6 grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4">
-          {/* Left Zone: Brand Mark, Wordmark & Active Context */}
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div
+      className={`overflow-x-clip bg-[var(--bg)] text-[var(--fg)] flex flex-col ${
+        showWorkspace ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-screen'
+      }`}
+    >
+      {/* LEAN SINGLE-ROW 3-ZONE TOPBAR — Brand | Studio Tabs | Workspace Menu + Primary CTA */}
+      <header className="sticky top-0 z-30 shrink-0 h-[52px] border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs">
+        <div className="h-full w-full px-3 sm:px-6 grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-6">
+          {/* Left Zone: Brand Wordmark */}
+          <div className="flex items-center min-w-0">
             <button
               type="button"
               onClick={() => handleTabSwitch('welcome')}
@@ -1103,14 +1051,6 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
                 SchemaBrief
               </span>
             </button>
-            {showWorkspace && parsedSchema?.sourceName && (
-              <div className="hidden xl:flex items-center gap-2 min-w-0 text-[12.5px] text-[var(--muted)]">
-                <span aria-hidden="true" className="text-[var(--border-strong)]">/</span>
-                <span className="truncate max-w-[180px] text-[var(--fg)] font-medium">
-                  {parsedSchema.sourceName}
-                </span>
-              </div>
-            )}
           </div>
 
           {/* Center Zone: Anchored Desktop Studio Switcher */}
@@ -1137,7 +1077,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
                       <Icon className={`w-3.5 h-3.5 ${active ? 'text-[var(--accent-text)]' : ''}`} />
                       <span>{tab.label}</span>
                       {active && (
-                        <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--accent)]" />
+                        <span className="tab-indicator absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--accent)]" />
                       )}
                     </button>
                   );
@@ -1149,12 +1089,10 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
           {/* Right Zone: Unified Workspace Menu + Single Primary CTA */}
           <div className="flex items-center justify-end gap-2 shrink-0">
             <WorkspaceMenu
-              hasLoadedData={hasLoadedData}
               savingWorkspace={savingWorkspace}
               snapshotsCount={snapshots.length}
               themePreference={themePreference}
               onSetThemePreference={setThemePreference}
-              onOpenLoad={() => openLoadModal(hasLoadedData)}
               onOpenSnapshots={() => setSnapshotsOpen(true)}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenTrust={openTrust}
@@ -1163,7 +1101,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
             <button
               type="button"
               onClick={() => openLoadModal(hasLoadedData)}
-              className="cursor-pointer h-8 px-2.5 sm:px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-semibold hover:opacity-90 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="cursor-pointer h-9 px-3 sm:px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-semibold hover:brightness-105 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               {hasLoadedData ? <Plus className="w-3.5 h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
               <span className="sm:hidden">{hasLoadedData ? 'Add' : 'Open'}</span>
@@ -1199,11 +1137,11 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
           />
         </main>
       ) : (
-        <div className="flex-1 flex w-full min-h-0 relative">
-          {/* Desktop Collapsible Data Catalog Rail */}
-          {sidebarOpen && (
-            <div className="drawer-in-left hidden lg:block sticky top-14 h-[calc(100vh-3.5rem)] shrink-0">
-              <Suspense fallback={<div className="w-64 h-full border-r border-[var(--border)] bg-[var(--surface)]" />}>
+        <div className="flex-1 flex w-full min-h-0 lg:overflow-hidden relative">
+          {/* Desktop Collapsible Data Catalog Rail (hidden on Query Lab which already has a Schema rail) */}
+          {sidebarOpen && activeTab !== 'query' && (
+            <div className="drawer-in-left hidden lg:block h-full shrink-0 overflow-hidden">
+              <Suspense fallback={<div className="w-[248px] h-full border-r border-[var(--border)] bg-[var(--surface)]" />}>
                 <LazyDataCatalogSidebar
                   schema={analyzedSchema}
                   activeTable={activeTable}
@@ -1217,7 +1155,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
           )}
 
           {/* Mobile/Tablet Slide-Over Data Catalog Drawer */}
-          {sidebarOpen && (
+          {sidebarOpen && activeTab !== 'query' && (
             <div className="lg:hidden fixed inset-0 z-[100] flex">
               <div
                 className="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-[1px]"
@@ -1225,7 +1163,7 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
                 aria-hidden="true"
               />
               <div className="drawer-in-left relative z-10 h-full max-w-[85vw] bg-[var(--surface)] shadow-xl flex flex-col">
-                <Suspense fallback={<div className="w-64 h-full bg-[var(--surface)]" />}>
+                <Suspense fallback={<div className="w-[248px] h-full bg-[var(--surface)]" />}>
                   <LazyDataCatalogSidebar
                     schema={analyzedSchema}
                     activeTable={activeTable}
@@ -1245,68 +1183,60 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
             </div>
           )}
 
-          {/* Full-Width Studio Canvas */}
-          <main className="flex-1 min-w-0 w-full px-3 sm:px-6 lg:px-7 py-3 sm:py-5 space-y-3.5 sm:space-y-4 page-fade">
-            {/* Compact Workspace Context Strip */}
-            <div className="pb-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+          {/* Full-Width Viewport-Locked Studio Canvas */}
+          <main className="flex-1 min-w-0 min-h-0 w-full flex flex-col lg:overflow-hidden px-3 sm:px-5 lg:px-6 pt-2.5 pb-2.5 gap-2 page-fade">
+            {/* Compact Single-Row Workspace Context Strip (hidden on Query Lab to avoid double rails) */}
+            {activeTab !== 'query' && (
+              <div className="shrink-0 pb-2 border-b border-[var(--border)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setSidebarOpen((v) => !v)}
+                    className={`cursor-pointer inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg border text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      sidebarOpen
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    {sidebarOpen ? (
+                      <PanelLeftClose className="w-3.5 h-3.5" />
+                    ) : (
+                      <PanelLeftOpen className="w-3.5 h-3.5" />
+                    )}
+                    <span>Catalog ({tableCount})</span>
+                  </button>
+
+                  <div className="text-[12.5px] text-[var(--muted)] truncate">
+                    <span className="font-medium text-[var(--fg)]">{parsedSchema?.sourceName}</span>
+                    {canRunQueries && tableCount === 1 && (
+                      <button
+                        type="button"
+                        onClick={() => openLoadModal(true)}
+                        className="cursor-pointer hidden sm:inline ml-2.5 text-[12px] text-[var(--accent-text)] hover:underline"
+                      >
+                        + Add 2nd file for Diff &amp; Merge
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setSidebarOpen((v) => !v)}
-                  className={`cursor-pointer inline-flex h-9 items-center gap-1.5 px-3 rounded-lg border text-[12.5px] font-medium whitespace-nowrap shrink-0 transition-colors ${
-                    sidebarOpen
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                      : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)]'
-                  }`}
+                  onClick={() => void handleClearData()}
+                  aria-label="Clear active workspace"
+                  className="cursor-pointer inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] font-medium text-[var(--muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/5 shrink-0"
                 >
-                  {sidebarOpen ? (
-                    <PanelLeftClose className="w-3.5 h-3.5" />
-                  ) : (
-                    <PanelLeftOpen className="w-3.5 h-3.5" />
-                  )}
-                  <span>Catalog ({tableCount})</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Clear workspace</span>
                 </button>
-
-                <div className="text-[12.5px] text-[var(--muted)] truncate">
-                  <span className="font-medium text-[var(--fg)]">{parsedSchema?.sourceName}</span>
-                  {canRunQueries && tableCount === 1 && (
-                    <button
-                      type="button"
-                      onClick={() => openLoadModal(true)}
-                      className="cursor-pointer hidden sm:inline ml-2 text-[12px] text-[var(--accent-text)] hover:underline"
-                    >
-                      + Add 2nd file to unlock Diff &amp; Lookup
-                    </button>
-                  )}
-                </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => void handleClearData()}
-                aria-label="Clear active workspace"
-                className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[12px] text-[var(--muted)] hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear</span>
-              </button>
-            </div>
-
-            {/* Dismissible Per-Tab Brief Explainer Banner */}
-            {currentExplainer && (
-              <TabExplainerBanner
-                title={currentExplainer.title}
-                description={currentExplainer.description}
-                dismissed={dismissedTips[currentTabId]}
-                onDismiss={() => handleDismissTabTip(currentTabId)}
-              />
             )}
 
-            {/* Active Studio Workspace View (code-split per tab with smooth compositor enter) */}
-            <div key={activeTab} className="panel-enter">
+            {/* Active Studio Workspace View (code-split per tab, fills remaining viewport height) */}
+            <div key={activeTab} className="panel-enter flex-1 min-h-0 flex flex-col lg:overflow-hidden">
               <Suspense
                 fallback={
-                  <div className="min-h-[340px] flex items-center justify-center">
+                  <div className="flex-1 min-h-[300px] flex items-center justify-center">
                     <div className="inline-flex items-center gap-2 text-[13px] text-[var(--muted)]">
                       <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
                       <span>Loading studio module…</span>
@@ -1410,11 +1340,9 @@ export function SchemaBriefPage({ initialTab = 'welcome' }: { initialTab?: Studi
       {/* Restrained Editorial Footer (full trust links on landing; slim status strip in workspace) */}
       <AppFooter
         compactMode={showWorkspace}
-        hasLoadedData={hasLoadedData}
         tableCount={tableCount}
         activeTableName={activeTable || parsedSchema?.sourceName}
         onOpenTrust={openTrust}
-        onNavigateTab={handleTabSwitch}
       />
 
       {/* Mobile Bottom Navigation (<768px) */}

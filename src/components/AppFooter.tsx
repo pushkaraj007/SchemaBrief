@@ -1,33 +1,28 @@
-import { Link } from 'react-router-dom';
 import { APP_CONFIG } from '../engine/appConfig.ts';
 import type { TrustTabId } from './TrustCenterModal.tsx';
 
 interface AppFooterProps {
   compactMode: boolean;
-  hasLoadedData: boolean;
   tableCount: number;
   activeTableName?: string;
   onOpenTrust: (tab: TrustTabId) => void;
-  onNavigateTab: (tab: 'explore' | 'visuals' | 'diff' | 'mix' | 'query') => void;
 }
 
 /**
- * Restrained editorial footer.
- * Shows full trust/docs/tool links on landing; collapses to a slim local status strip
+ * Restrained single-row editorial footer.
+ * Shows trust/docs/OSS links on landing; collapses to a slim local status strip
  * inside active workspaces to maximize data canvas height.
  */
 export function AppFooter({
   compactMode,
-  hasLoadedData,
   tableCount,
   activeTableName,
   onOpenTrust,
-  onNavigateTab,
 }: AppFooterProps) {
   if (compactMode) {
     return (
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)] pb-20 md:pb-0">
-        <div className="w-full px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11.5px] text-[var(--muted)]">
+      <footer className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-16 md:pb-0">
+        <div className="w-full px-4 sm:px-6 min-h-9 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11.5px] text-[var(--muted)]">
           <div className="flex items-center gap-2 min-w-0 font-mono tabular-nums">
             <span className="text-[var(--fg)] font-sans font-medium truncate">
               {activeTableName || 'Local workspace'}
@@ -76,8 +71,8 @@ export function AppFooter({
 
   return (
     <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-      <div className="w-full px-4 sm:px-6 py-5 space-y-4 text-[12px] text-[var(--muted)]">
-        {/* Primary Balanced Row: Attribution + Open-Source Trust Links */}
+      <div className="w-full px-4 sm:px-6 py-4 text-[12px] text-[var(--muted)]">
+        {/* Single Balanced Row: Attribution + Open-Source Trust Links */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold text-[var(--fg)]">{APP_CONFIG.name}</span>
@@ -93,12 +88,12 @@ export function AppFooter({
               MIT License
             </a>
             <span aria-hidden="true">·</span>
-            <span>
-              Built by{' '}
+            <span className="inline-flex items-center gap-1.5">
+              <span>Built by</span>
               <a
                 href={APP_CONFIG.creator.portfolioUrl}
                 target="_blank"
-                rel="noopener"
+                rel="noopener noreferrer"
                 className="text-[var(--fg)] hover:text-[var(--accent-text)] underline-offset-2 hover:underline transition-colors"
               >
                 {APP_CONFIG.creator.name}
@@ -153,40 +148,6 @@ export function AppFooter({
             </a>
           </div>
         </div>
-
-        {/* Quiet Tool Route Row for Discoverability */}
-        <nav
-          aria-label="Tool routes"
-          className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px]"
-        >
-          <Link to="/clean-csv" onClick={() => hasLoadedData && onNavigateTab('explore')} className="hover:text-[var(--fg)] transition-colors">
-            Clean CSV
-          </Link>
-          <Link to="/csv-profiler" onClick={() => hasLoadedData && onNavigateTab('explore')} className="hover:text-[var(--fg)] transition-colors">
-            CSV Profiler
-          </Link>
-          <Link to="/csv-dashboard" onClick={() => hasLoadedData && onNavigateTab('visuals')} className="hover:text-[var(--fg)] transition-colors">
-            CSV Dashboard
-          </Link>
-          <Link to="/data-diff" onClick={() => hasLoadedData && tableCount >= 2 && onNavigateTab('diff')} className="hover:text-[var(--fg)] transition-colors">
-            Data Diff
-          </Link>
-          <Link to="/vlookup-online" onClick={() => hasLoadedData && tableCount >= 2 && onNavigateTab('mix')} className="hover:text-[var(--fg)] transition-colors">
-            Merge &amp; VLOOKUP
-          </Link>
-          <Link to="/ddl-visualizer" onClick={() => hasLoadedData && onNavigateTab('mix')} className="hover:text-[var(--fg)] transition-colors">
-            Schema Map
-          </Link>
-          <Link to="/excel-to-sql" onClick={() => hasLoadedData && onNavigateTab('query')} className="hover:text-[var(--fg)] transition-colors">
-            Excel to SQL
-          </Link>
-          <Link to="/text-to-sql" onClick={() => hasLoadedData && onNavigateTab('query')} className="hover:text-[var(--fg)] transition-colors">
-            SQL Lab
-          </Link>
-          <a href="/llms.txt" className="hover:text-[var(--fg)] transition-colors">
-            llms.txt
-          </a>
-        </nav>
       </div>
     </footer>
   );

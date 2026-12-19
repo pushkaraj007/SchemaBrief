@@ -21,5 +21,5 @@ Please do not open a public issue containing exploit details for unpatched vulne
 
 | Version | Supported |
 | --- | --- |
-| `1.0.x` | Yes |
-| `< 1.0` | No |
+| `0.1.x` | Yes |
+| `< 0.1` | No |

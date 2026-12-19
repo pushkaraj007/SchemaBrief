@@ -1,7 +1,7 @@
 {
   "name": "schemabrief",
   "private": false,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Private, 100% browser-local data workbench and DuckDB-Wasm SQL studio.",
   "license": "MIT",
   "author": "Pushkaraj Chaudhari (https://pushkaraj-writes.ai.studio/)",

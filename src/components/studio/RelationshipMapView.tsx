@@ -2230,7 +2230,7 @@ function RelationshipMapInner({
         createPortal(
           <div className="lg:hidden fixed inset-0 z-[110] flex flex-col justify-end">
             <div
-              className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+              className="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-[1px]"
               onClick={() => setSelection(null)}
               aria-hidden="true"
             />

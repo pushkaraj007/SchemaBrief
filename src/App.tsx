@@ -39,8 +39,13 @@ function RouteAnalyticsTracker() {
 }
 
 export default function App() {
+  const routerBasename =
+    import.meta.env.BASE_URL === '/'
+      ? undefined
+      : import.meta.env.BASE_URL.replace(/\/+$/, '');
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename}>
       <RouteAnalyticsTracker />
       <Routes>
         {/* 100% Browser-Local SchemaBrief SEO Entry Routes */}

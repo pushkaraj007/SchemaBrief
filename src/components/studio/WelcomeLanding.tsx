@@ -248,9 +248,9 @@ export function WelcomeLanding({
       )}
 
       {/* Section 1: Split Precision Hero */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
         {/* Left Editorial Value Narrative */}
-        <div className="lg:col-span-5 flex flex-col space-y-6 lg:pt-2">
+        <div className="lg:col-span-5 flex flex-col justify-between gap-6 py-1">
           <div className="space-y-4">
             <div className="text-[12.5px] font-medium text-[var(--muted)] flex flex-wrap items-center gap-2">
               <span className="text-[var(--accent-text)] font-semibold">SchemaBrief</span>
@@ -297,7 +297,7 @@ export function WelcomeLanding({
         </div>
 
         {/* Right Interactive Drop & Start Workbench */}
-        <div className="lg:col-span-7 border border-[var(--border-strong)] bg-[var(--surface)] rounded-2xl overflow-hidden flex flex-col justify-between">
+        <div className="lg:col-span-7 h-full border border-[var(--border-strong)] bg-[var(--surface)] rounded-2xl overflow-hidden flex flex-col">
           {/* Mode Tabs */}
           <div className="px-4 sm:px-6 pt-2.5 border-b border-[var(--border)] flex items-center gap-6 overflow-x-auto no-scrollbar">
             <button
@@ -333,7 +333,7 @@ export function WelcomeLanding({
             </button>
           </div>
 
-          <div className="p-4 sm:p-6 min-h-[364px] flex flex-col justify-between gap-5">
+          <div className="p-4 sm:p-6 flex-1 min-h-[348px] flex flex-col justify-between gap-5">
             {inputMode === 'files' ? (
               <div key="mode-files" className="panel-enter flex-1 flex flex-col">
                 <input
@@ -364,9 +364,9 @@ export function WelcomeLanding({
                       fileInputRef.current?.click();
                     }
                   }}
-                  className={`cursor-pointer flex-1 min-h-[214px] rounded-xl border-2 border-dashed px-5 py-8 flex flex-col items-center justify-center text-center transition-all duration-150 ${
+                  className={`cursor-pointer flex-1 min-h-[214px] rounded-xl border-2 border-dashed px-5 py-8 flex flex-col items-center justify-center text-center transition-colors duration-150 ${
                     dragActive
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] scale-[1.005]'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                       : 'border-[var(--border-strong)] bg-[var(--bg)]/70 hover:border-[var(--accent)] hover:bg-[var(--bg)]'
                   }`}
                 >

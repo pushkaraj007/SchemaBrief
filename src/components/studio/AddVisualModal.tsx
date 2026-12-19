@@ -240,7 +240,7 @@ export function AddVisualModal({
       aria-label="Create new visualization"
     >
       <div
-        className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+        className="modal-backdrop fixed inset-0 bg-black/55 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />

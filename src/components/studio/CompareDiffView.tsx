@@ -9,6 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { ActionDropdown } from '../ActionDropdown.tsx';
 import type { PersistedDiffState } from '../../engine/localWorkspaceStore.ts';
 import type { AnalyzedSchema, ChartPayload } from '../../engine/types.ts';
 import {
@@ -262,9 +263,9 @@ export function CompareDiffView({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Top Diff Config Bar */}
-      <section className="border border-[var(--border)] bg-[var(--surface)] rounded-xl p-4 space-y-3">
+    <div className="lg:h-full lg:min-h-0 flex flex-col gap-3 lg:overflow-hidden">
+      {/* Docked Diff Config Bar */}
+      <section className="shrink-0 border border-[var(--border)] bg-[var(--surface)] rounded-xl p-3.5 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div className="space-y-1">
             <label className="text-[11.5px] font-medium text-[var(--muted)]">
@@ -273,7 +274,7 @@ export function CompareDiffView({
             <select
               value={tableAName}
               onChange={(e) => setTableAName(e.target.value)}
-              className="w-full min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] font-semibold text-[var(--fg)]"
+              className="w-full h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] font-semibold text-[var(--fg)]"
             >
               {schema.tables.map((t) => (
                 <option key={t.name} value={t.name}>
@@ -290,7 +291,7 @@ export function CompareDiffView({
             <select
               value={keyColA}
               onChange={(e) => setKeyColA(e.target.value)}
-              className="w-full min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] text-[var(--fg)]"
+              className="w-full h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] text-[var(--fg)]"
             >
               {(tableA?.columns || []).map((c) => (
                 <option key={c.name} value={c.name}>
@@ -307,7 +308,7 @@ export function CompareDiffView({
             <select
               value={tableBName}
               onChange={(e) => setTableBName(e.target.value)}
-              className="w-full min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] font-semibold text-[var(--fg)]"
+              className="w-full h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] font-semibold text-[var(--fg)]"
             >
               {schema.tables.map((t) => (
                 <option key={t.name} value={t.name}>
@@ -324,7 +325,7 @@ export function CompareDiffView({
             <select
               value={keyColB}
               onChange={(e) => setKeyColB(e.target.value)}
-              className="w-full min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] text-[var(--fg)]"
+              className="w-full h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[12.5px] text-[var(--fg)]"
             >
               {(tableB?.columns || []).map((c) => (
                 <option key={c.name} value={c.name}>
@@ -334,7 +335,7 @@ export function CompareDiffView({
             </select>
           </div>
 
-          <label className="min-h-[40px] px-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--fg)] cursor-pointer">
+          <label className="h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--fg)] cursor-pointer">
             <input
               type="checkbox"
               checked={normalizeKey}
@@ -345,6 +346,8 @@ export function CompareDiffView({
           </label>
         </div>
       </section>
+
+      <div className="flex-1 min-h-0 overflow-y-auto sidebar-scroll space-y-3 pr-0.5 pb-2">
 
       {error && (
         <div className="p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-[13px] text-rose-700 dark:text-rose-300">
@@ -538,24 +541,28 @@ export function CompareDiffView({
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleExportDiscrepancies('csv')}
-                  className="cursor-pointer min-h-[36px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExportDiscrepancies('xlsx')}
-                  className="cursor-pointer min-h-[36px] px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-medium hover:brightness-105 inline-flex items-center gap-1.5"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Export Diff (.xlsx)</span>
-                </button>
-              </div>
+              <ActionDropdown
+                label="Export"
+                ariaLabel="Export diff discrepancies"
+                icon={<Download className="w-3.5 h-3.5" />}
+                variant="primary"
+                items={[
+                  {
+                    id: 'diff-csv',
+                    label: 'Export as CSV (.csv)',
+                    description: 'Download filtered discrepancy rows',
+                    icon: <Download className="w-4 h-4" />,
+                    onSelect: () => handleExportDiscrepancies('csv'),
+                  },
+                  {
+                    id: 'diff-xlsx',
+                    label: 'Export as Excel (.xlsx)',
+                    description: 'Formatted Excel diff audit workbook',
+                    icon: <FileSpreadsheet className="w-4 h-4" />,
+                    onSelect: () => handleExportDiscrepancies('xlsx'),
+                  },
+                ]}
+              />
             </div>
 
             <div className="overflow-x-auto sidebar-scroll">
@@ -668,6 +675,7 @@ export function CompareDiffView({
           </section>
         </>
       ) : null}
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@
  */
 export const APP_CONFIG = {
   name: 'SchemaBrief',
-  version: '1.0.0',
+  version: '0.1.0',
   license: 'MIT',
   tagline: 'Private In-Browser Data & SQL Studio',
   canonicalOrigin: 'https://schemabrief.ai.studio',
@@ -37,36 +37,16 @@ export const APP_CONFIG = {
   ],
   changelog: [
     {
-      version: '1.0.0',
+      version: '0.1.0',
       date: '2026-12-19',
-      title: 'Open-Source Production Release & Editorial IDE Redesign',
+      title: 'Initial Public Open-Source Release (Pre-1.0)',
       items: [
-        'Rebranded UI to warm slate & emerald/teal editorial IDE palette with light, dark, and system themes.',
-        'Streamlined navigation to a single-row 3-zone topbar with a unified Workspace menu and minimal footer.',
-        'Added pre-flight file size and format validation guards with clear warnings for oversized or corrupt inputs.',
-        'Added CSV/XLSX formula-injection neutralization and DuckDB-Wasm worker timeout/restart recovery.',
-        'Added per-studio error boundaries so an error in one studio never drops your active workspace.',
-        'Added in-app Privacy Policy, Terms, Security, Docs, Changelog, and explicit Analytics Opt-Out controls.',
-        'Released under the MIT License with structured Express production server, /api/health, and CI test suite.',
-      ],
-    },
-    {
-      version: '0.9.0',
-      date: '2026-12-10',
-      title: 'Search Indexing, Brand Assets & Entity Schema',
-      items: [
-        'Added 9 canonical tool routes with HTTP 301 legacy redirects, XML sitemap, robots.txt, and llms.txt.',
-        'Replaced favicon with multi-size RGBA ICO and crisp PNG/PWA icons.',
-        'Verified reciprocal creator entity linking and route-level analytics tracking.',
-      ],
-    },
-    {
-      version: '0.8.0',
-      date: '2026-11-28',
-      title: 'Five-Studio Browser Workbench',
-      items: [
-        'Shipped Explore, Relationship Map, Query Lab, Visuals Studio, and Mix & Match powered by DuckDB-Wasm.',
-        'Added IndexedDB workspace auto-save, named snapshots, source-locked cleaning audit trails, and diff engine.',
+        'Five browser-local studios powered by DuckDB-Wasm: Explore, Visuals, Diff, Merge & Lookup, and Query Lab.',
+        'Standardized h-9 toolbar hierarchy with grouped Transform and Export (CSV / Excel .xlsx) dropdowns across studios.',
+        'Viewport-locked desktop layout with internal table/chart scrolling and collapsible Data Catalog rail.',
+        'Balanced two-column Landing screen with drag-and-drop file loading, Paste DDL tab, and 3-file sample pack.',
+        'Pre-flight file guards, formula-safe CSV/XLSX exports, per-studio error boundaries, and IndexedDB auto-save with snapshots.',
+        'MIT License, Privacy/Terms/Security docs, Analytics Opt-Out, structured Express server, and Vitest test suite.',
       ],
     },
   ],

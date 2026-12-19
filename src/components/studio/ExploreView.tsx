@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Table2,
   Trash2,
@@ -32,6 +33,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { ActionDropdown, type ActionDropdownItem } from '../ActionDropdown.tsx';
 import type { PersistedTableExploreState } from '../../engine/localWorkspaceStore.ts';
 import type { AggOp, AnalyzedSchema, DuckDbQueryResult, ParsedTable } from '../../engine/types.ts';
 import {
@@ -192,7 +194,8 @@ export function ExploreView({
   const [gridError, setGridError] = useState('');
   const [mobileLayout, setMobileLayout] = useState<'table' | 'cards'>('cards');
 
-  // Inline Data Cleaning Studio State
+  // Inline Data Cleaning Studio State & Column Profile Toggle (collapsed by default to maximize data rows)
+  const [showProfiles, setShowProfiles] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [cleanOp, setCleanOp] = useState<TableCleanOp>('trim');
   const [cleanCol, setCleanCol] = useState('');
@@ -860,17 +863,130 @@ export function ExploreView({
       ((fillStrategy === 'custom' && !fillValue.trim()) ||
         (fillPreview !== null && fillPreview.filledCount === 0)));
 
+  const transformMenuItems: ActionDropdownItem[] = [
+    {
+      id: 'clean',
+      label: cleanOpen ? 'Close Clean Data Panel' : 'Clean Data',
+      description: 'Smart fill, trim spaces, deduplicate, find & replace',
+      icon: <Wand2 className="w-4 h-4" />,
+      active: cleanOpen,
+      onSelect: () => {
+        setMode('grid');
+        setCleanOpen((v) => !v);
+      },
+    },
+    ...(profile
+      ? [
+          {
+            id: 'sandbox',
+            label: sandboxUnlocked ? 'Lock Source (Read-only)' : 'Unlock Sandbox Edit',
+            description: sandboxUnlocked
+              ? 'Protect rows from manual edits again'
+              : 'Allow inline cell edits & new rows (baseline stays recoverable)',
+            icon: sandboxUnlocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />,
+            active: sandboxUnlocked,
+            dividerBefore: true,
+            onSelect: () => {
+              const next = !sandboxUnlocked;
+              setMode('grid');
+              setSandboxUnlocked(next);
+              onToast(
+                next
+                  ? `Sandbox Edit Mode enabled on ${profile.tableName}. Original baseline stays recoverable.`
+                  : `Source Locked on ${profile.tableName} (read-only protection).`,
+                'info',
+              );
+            },
+          } satisfies ActionDropdownItem,
+          {
+            id: 'add-row',
+            label: 'Add Row',
+            description: sandboxUnlocked ? 'Insert a new local row' : 'Unlock Sandbox Edit first',
+            icon: <Plus className="w-4 h-4" />,
+            disabled: !sandboxUnlocked,
+            onSelect: () => {
+              setMode('grid');
+              setAddRowOpen(true);
+            },
+          } satisfies ActionDropdownItem,
+        ]
+      : []),
+    {
+      id: 'formula',
+      label: 'Add Formula Column',
+      description: 'Compute a new column with SQL expressions',
+      icon: <Calculator className="w-4 h-4" />,
+      dividerBefore: true,
+      onSelect: () => setFormulaOpen(true),
+    },
+    ...(undoCount > 0
+      ? [
+          {
+            id: 'undo',
+            label: 'Undo Last Change',
+            description: 'Revert the most recent local edit or cleaning step',
+            badge: String(undoCount),
+            icon: <Undo2 className="w-4 h-4" />,
+            disabled: cleaningBusy,
+            dividerBefore: true,
+            onSelect: () => void handleUndoClean(),
+          } satisfies ActionDropdownItem,
+        ]
+      : []),
+  ];
+
+  const exportMenuItems: ActionDropdownItem[] =
+    mode === 'pivot' && pivotResult
+      ? [
+          {
+            id: 'pivot-xlsx',
+            label: 'Export Pivot (.xlsx)',
+            description: 'Download cross-tab summary with Grand Total',
+            icon: <FileSpreadsheet className="w-4 h-4" />,
+            onSelect: handleExportPivotXlsx,
+          },
+        ]
+      : gridData
+        ? [
+            {
+              id: 'grid-csv',
+              label: 'Export as CSV (.csv)',
+              description: 'Formula-safe download of the current table view',
+              icon: <Download className="w-4 h-4" />,
+              onSelect: () => {
+                exportRowsToCsvFile(activeTable, gridData.columns, gridData.rows);
+                onToast('Exported current view to CSV.', 'success');
+              },
+            },
+            {
+              id: 'grid-xlsx',
+              label: 'Export as Excel (.xlsx)',
+              description: 'Formatted Excel workbook sheet for sharing',
+              icon: <FileSpreadsheet className="w-4 h-4" />,
+              onSelect: () => {
+                exportRowsToXlsxFile(activeTable, activeTable, gridData.columns, gridData.rows);
+                onToast('Exported current view to Excel (.xlsx).', 'success');
+              },
+            },
+          ]
+        : [];
+
+  const nullColCount = useMemo(
+    () => (profile?.columns || []).filter((c) => c.nullPct > 0).length,
+    [profile],
+  );
+
   return (
-    <div className="space-y-4">
-      {/* Top Toolbar: Table Selector + Mode Switcher + Clean, Add Row, Formula & Export Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+    <div className="lg:h-full lg:min-h-0 flex flex-col gap-2 lg:overflow-hidden">
+      {/* Unified Single-Row h-9 Toolbar: Table + Mode Switcher | Grouped Transform & Export */}
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           {schema.tables.length > 1 && (
             <select
               aria-label="Active table"
               value={activeTable}
               onChange={(e) => onSelectTable(e.target.value)}
-              className="w-full sm:w-auto min-w-0 min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] sm:text-[13px] font-mono font-semibold text-[var(--fg)] focus:border-[var(--accent)] focus:outline-none truncate"
+              className="w-full sm:w-auto min-w-0 h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] font-mono font-semibold text-[var(--fg)] focus:border-[var(--accent)] focus:outline-none truncate"
             >
               {schema.tables.map((t) => (
                 <option key={t.name} value={t.name}>
@@ -880,13 +996,13 @@ export function ExploreView({
             </select>
           )}
 
-          {/* Segmented Mode Control */}
-          <div className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center p-1 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]">
+          {/* Segmented Mode Control (standardized h-9) */}
+          <div className="w-full sm:w-auto h-9 grid grid-cols-3 sm:inline-flex items-center p-0.5 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]">
             {(
               [
                 { id: 'grid', label: 'Data Grid', mobileLabel: 'Grid', icon: Table2 },
-                { id: 'pivot', label: 'Pivot Table', mobileLabel: 'Pivot', icon: BarChart3 },
-                { id: 'audit', label: 'Audit & History', mobileLabel: 'Audit', icon: Info },
+                { id: 'pivot', label: 'Pivot', mobileLabel: 'Pivot', icon: BarChart3 },
+                { id: 'audit', label: 'Audit', mobileLabel: 'Audit', icon: Info },
               ] as const
             ).map((m) => {
               const Icon = m.icon;
@@ -896,9 +1012,9 @@ export function ExploreView({
                   key={m.id}
                   type="button"
                   onClick={() => setMode(m.id)}
-                  className={`cursor-pointer min-h-[34px] px-2 sm:px-3 rounded-md text-[12px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  className={`cursor-pointer h-full px-2.5 sm:px-3 rounded-md text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                     active
-                      ? 'bg-[var(--surface)] text-[var(--fg)] shadow-xs'
+                      ? 'bg-[var(--surface)] text-[var(--fg)] shadow-2xs border border-[var(--border)]/80'
                       : 'text-[var(--muted)] hover:text-[var(--fg)]'
                   }`}
                 >
@@ -911,128 +1027,46 @@ export function ExploreView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('grid');
-              setCleanOpen((v) => !v);
-            }}
-            className={`cursor-pointer min-h-[40px] px-3.5 rounded-lg border text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              cleanOpen
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)]'
-            }`}
-          >
-            <Wand2 className="w-3.5 h-3.5" />
-            <span>Clean Data</span>
-          </button>
-
-          {mode === 'grid' && profile && (
-            <button
-              type="button"
-              onClick={() => {
-                const next = !sandboxUnlocked;
-                setSandboxUnlocked(next);
-                onToast(
-                  next
-                    ? `Sandbox Edit Mode enabled on ${profile.tableName}. Original baseline stays recoverable.`
-                    : `Source Locked on ${profile.tableName} (read-only protection).`,
-                  'info',
-                );
-              }}
-              title={
-                sandboxUnlocked
-                  ? 'Click to lock source rows against manual cell/row edits'
-                  : 'Source rows are read-only. Click to unlock Sandbox Edit Mode'
-              }
-              className={`cursor-pointer min-h-[40px] px-3 rounded-lg border text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                sandboxUnlocked
-                  ? 'border-amber-500/50 bg-amber-50/70 dark:bg-amber-950/25 text-amber-800 dark:text-amber-200'
-                  : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)]'
-              }`}
-            >
-              {sandboxUnlocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-              <span>{sandboxUnlocked ? 'Sandbox On' : 'Source Locked'}</span>
-            </button>
-          )}
-
-          {mode === 'grid' && profile && sandboxUnlocked && (
-            <button
-              type="button"
-              onClick={() => setAddRowOpen(true)}
-              className="cursor-pointer min-h-[40px] px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] font-medium text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Row</span>
-            </button>
-          )}
-
+        {/* Right Group: Standardized Dropdown Actions */}
+        <div className="flex items-center justify-end gap-2 shrink-0">
           {undoCount > 0 && (
             <button
               type="button"
               disabled={cleaningBusy}
               onClick={() => void handleUndoClean()}
               title="Undo last local edit or cleaning step"
-              className="cursor-pointer min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="cursor-pointer h-9 px-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
-              <span>Undo ({undoCount})</span>
+              <span>Undo</span>
+              <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent-text)]">
+                {undoCount}
+              </span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setFormulaOpen(true)}
-            className="cursor-pointer min-h-[40px] px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] font-medium text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Calculator className="w-3.5 h-3.5" />
-            <span>Add Formula</span>
-          </button>
+          <ActionDropdown
+            label="Transform"
+            ariaLabel="Transform and edit data"
+            icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+            badge={sandboxUnlocked ? 'Edit' : undefined}
+            items={transformMenuItems}
+          />
 
-          {mode === 'grid' && gridData && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  exportRowsToCsvFile(activeTable, gridData.columns, gridData.rows);
-                  onToast('Exported current view to CSV.', 'success');
-                }}
-                className="cursor-pointer min-h-[40px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] text-[12.5px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>CSV</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  exportRowsToXlsxFile(activeTable, activeTable, gridData.columns, gridData.rows);
-                  onToast('Exported current view to Excel (.xlsx).', 'success');
-                }}
-                className="cursor-pointer min-h-[40px] px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-medium hover:brightness-105 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Excel</span>
-              </button>
-            </>
-          )}
-
-          {mode === 'pivot' && pivotResult && (
-            <button
-              type="button"
-              onClick={handleExportPivotXlsx}
-              className="cursor-pointer min-h-[40px] px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-medium hover:brightness-105 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Export Pivot (.xlsx)</span>
-            </button>
-          )}
+          <ActionDropdown
+            label="Export"
+            ariaLabel="Export current view"
+            icon={<Download className="w-3.5 h-3.5" />}
+            items={exportMenuItems}
+            variant="primary"
+            disabled={exportMenuItems.length === 0}
+          />
         </div>
       </div>
 
       {/* Compact Data Governance & Applied Steps Status Strip (when modified) */}
       {(appliedSteps.length > 0 || hasBaselineReset) && profile && (
-        <div className="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)]/60 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div className="panel-enter shrink-0 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)]/60 flex flex-wrap items-center justify-between gap-2 text-[12px]">
           <div className="flex items-center gap-2 text-[var(--fg)] min-w-0">
             <ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
             <span className="font-mono font-medium truncate">
@@ -1076,7 +1110,7 @@ export function ExploreView({
 
       {/* Inline Browser-Local Data Cleaning & Quick Transform Studio */}
       {mode === 'grid' && cleanOpen && profile && (
-        <section className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5 space-y-4">
+        <section className="panel-enter shrink-0 max-h-[38vh] overflow-y-auto sidebar-scroll rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-3.5 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--fg)]">
@@ -1603,26 +1637,32 @@ export function ExploreView({
         </section>
       )}
 
-      {/* Live Column Profile Strip */}
+      {/* Collapsible Live Column Profile Strip (smooth grid-rows reveal, off by default for max data space) */}
       {mode === 'grid' && (
-        <section aria-label="Column distribution profiles">
-          {loadingProfile ? (
-            <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="w-[196px] h-[112px] shrink-0 rounded-xl skeleton-shimmer" />
-              ))}
-            </div>
-          ) : profile ? (
-            <div className="flex gap-3 overflow-x-auto pb-1.5 sidebar-scroll">
-              {profile.columns.map((col) => {
-                const activeF = filters.find((f) => f.column === col.name);
-                return (
-                  <div
-                    key={col.name}
-                    className={`w-[205px] shrink-0 rounded-xl border bg-[var(--surface)] p-3 flex flex-col justify-between gap-1.5 ${
-                      activeF ? 'border-[var(--accent)]' : 'border-[var(--border)]'
-                    }`}
-                  >
+        <div
+          className="collapse-grid shrink-0"
+          data-open={showProfiles ? 'true' : 'false'}
+          aria-hidden={!showProfiles}
+        >
+          <section aria-label="Column distribution profiles" className="collapse-inner">
+            <div className="pb-1">
+              {loadingProfile ? (
+                <div className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <div key={i} className="w-[172px] h-[88px] shrink-0 rounded-xl skeleton-shimmer" />
+                  ))}
+                </div>
+              ) : profile ? (
+                <div className="flex gap-2 overflow-x-auto pb-0.5 sidebar-scroll">
+                  {profile.columns.map((col) => {
+                    const activeF = filters.find((f) => f.column === col.name);
+                    return (
+                      <div
+                        key={col.name}
+                        className={`w-[172px] shrink-0 rounded-xl border bg-[var(--surface)] p-2 flex flex-col justify-between gap-1 transition-colors ${
+                          activeF ? 'border-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
                     <div className="flex items-start justify-between gap-1.5">
                       <div className="min-w-0">
                         <div className="text-[12.5px] font-semibold text-[var(--fg)] truncate">
@@ -1664,19 +1704,24 @@ export function ExploreView({
                   </div>
                 );
               })}
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </section>
+          </section>
+        </div>
       )}
 
       {/* MODE 1: INTERACTIVE SPREADSHEET GRID */}
       {mode === 'grid' && (
-        <section className="border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden">
-          {/* Search + Active Filters + Mobile View Toggle */}
-          <div className="p-3 sm:px-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <section
+          key="explore-grid"
+          className="view-switch flex-1 min-h-0 flex flex-col border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden"
+        >
+          {/* Compact Search + Profiles Toggle + Active Filters + Mobile View Toggle */}
+          <div className="shrink-0 px-3 py-2 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={search}
@@ -1685,7 +1730,7 @@ export function ExploreView({
                     setPage(0);
                   }}
                   placeholder={`Search across all ${profile?.columns.length || 0} columns…`}
-                  className="w-full min-h-[40px] pl-9 pr-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[13px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
+                  className="w-full h-8 pl-8 pr-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-[12.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
                 />
                 {search && (
                   <button
@@ -1754,7 +1799,30 @@ export function ExploreView({
                   Clear all
                 </button>
               )}
-              <span>
+              <button
+                type="button"
+                aria-expanded={showProfiles}
+                onClick={() => setShowProfiles((v) => !v)}
+                className={`cursor-pointer h-8 px-2.5 rounded-lg border font-sans text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  showProfiles
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--fg)] hover:border-[var(--accent)]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                <span>Profiles</span>
+                {profile && (
+                  <span className="font-mono text-[10.5px] opacity-75 tabular-nums">
+                    {profile.columns.length}
+                  </span>
+                )}
+                {!showProfiles && nullColCount > 0 && (
+                  <span className="hidden sm:inline font-mono text-[10.5px] text-amber-600 dark:text-amber-400">
+                    · {nullColCount} null
+                  </span>
+                )}
+              </button>
+              <span className="whitespace-nowrap">
                 {filteredCount.toLocaleString()} of {(profile?.rowCount ?? 0).toLocaleString()} rows
               </span>
             </div>
@@ -1844,14 +1912,14 @@ export function ExploreView({
 
           {/* DESKTOP & SHEET TABLE VIEW */}
           <div
-            className={`overflow-x-auto sidebar-scroll ${
+            className={`flex-1 min-h-0 overflow-auto sidebar-scroll ${
               mobileLayout === 'cards' ? 'hidden sm:block' : 'block'
             }`}
           >
             <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="bg-[var(--surface-alt)]/75 border-b border-[var(--border)]">
-                  <th className="w-12 px-3 py-2.5 text-[11px] font-mono font-medium text-[var(--muted)] text-center select-none">
+              <thead className="sticky top-0 z-10 bg-[var(--surface-alt)] shadow-[0_1px_0_0_var(--border)]">
+                <tr>
+                  <th className="w-11 px-2.5 py-2 text-[11px] font-mono font-medium text-[var(--muted)] text-center select-none">
                     #
                   </th>
                   {(gridData?.columns || profile?.columns.map((c) => c.name) || []).map((col) => {
@@ -1860,7 +1928,7 @@ export function ExploreView({
                     return (
                       <th
                         key={col}
-                        className={`px-3.5 py-2.5 text-[12px] font-semibold text-[var(--fg)] whitespace-nowrap select-none ${
+                        className={`px-3 py-2 text-[12px] font-semibold text-[var(--fg)] whitespace-nowrap select-none ${
                           meta?.isNumeric ? 'text-right' : 'text-left'
                         }`}
                       >
@@ -1914,7 +1982,7 @@ export function ExploreView({
                         key={rIdx}
                         className="hover:bg-[var(--surface-alt)]/55 transition-colors group"
                       >
-                        <td className="px-3 py-2 text-center font-mono tabular-nums text-[11px] text-[var(--muted)] select-none">
+                        <td className="px-2.5 py-1.5 text-center font-mono tabular-nums text-[11px] text-[var(--muted)] select-none">
                           {rn}
                         </td>
                         {gridData.columns.map((col) => {
@@ -1937,7 +2005,7 @@ export function ExploreView({
                                   value: val,
                                 })
                               }
-                              className={`px-3.5 py-2 whitespace-nowrap max-w-[260px] truncate cursor-pointer hover:bg-[var(--accent-soft)]/40 ${
+                              className={`px-3 py-1.5 whitespace-nowrap max-w-[260px] truncate cursor-pointer transition-colors hover:bg-[var(--accent-soft)]/40 ${
                                 meta?.isNumeric
                                   ? 'text-right font-mono tabular-nums text-[12.5px]'
                                   : meta?.isDate
@@ -1958,8 +2026,8 @@ export function ExploreView({
             </table>
           </div>
 
-          {/* Pagination Footer */}
-          <div className="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--surface-alt)]/40 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--muted)]">
+          {/* Compact Pagination Footer */}
+          <div className="shrink-0 px-3 py-1.5 border-t border-[var(--border)] bg-[var(--surface-alt)]/40 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
             <div className="flex items-center gap-2">
               <span>Rows per page</span>
               <select
@@ -1969,7 +2037,7 @@ export function ExploreView({
                   setPageSize(Number(e.target.value));
                   setPage(0);
                 }}
-                className="min-h-[34px] px-2 rounded border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] font-mono"
+                className="h-7 px-2 rounded border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] font-mono text-[12px]"
               >
                 <option value={25}>25</option>
                 <option value={50}>50</option>
@@ -1978,8 +2046,8 @@ export function ExploreView({
               </select>
             </div>
 
-            <div className="flex items-center gap-2 font-mono tabular-nums">
-              <span>
+            <div className="flex items-center gap-1.5 font-mono tabular-nums">
+              <span className="mr-1">
                 Page {page + 1} of {totalPages}
               </span>
               <button
@@ -1987,18 +2055,18 @@ export function ExploreView({
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 aria-label="Previous page"
-                className="cursor-pointer min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] disabled:opacity-40"
+                className="cursor-pointer h-7 w-7 inline-flex items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 disabled={page + 1 >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 aria-label="Next page"
-                className="cursor-pointer min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] disabled:opacity-40"
+                className="cursor-pointer h-7 w-7 inline-flex items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -2007,7 +2075,10 @@ export function ExploreView({
 
       {/* MODE 2: EXCEL-STYLE PIVOT TABLE */}
       {mode === 'pivot' && profile && (
-        <section className="space-y-4">
+        <section
+          key="explore-pivot"
+          className="view-switch flex-1 min-h-0 overflow-y-auto sidebar-scroll space-y-3 pr-0.5"
+        >
           <div className="border border-[var(--border)] bg-[var(--surface)] rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div className="space-y-1">
               <label className="text-[11.5px] font-medium text-[var(--muted)]">Rows</label>
@@ -2203,7 +2274,10 @@ export function ExploreView({
 
       {/* MODE 3: TRANSPARENT INGESTION, APPLIED STEPS & SQL AUDIT */}
       {mode === 'audit' && profile && (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <section
+          key="explore-audit"
+          className="view-switch flex-1 min-h-0 overflow-y-auto sidebar-scroll grid grid-cols-1 lg:grid-cols-12 gap-4 content-start pr-0.5"
+        >
           <div className="lg:col-span-5 space-y-4">
             <div className="border border-[var(--border)] bg-[var(--surface)] rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">

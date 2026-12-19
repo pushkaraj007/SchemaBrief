@@ -20,6 +20,7 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
+import { ActionDropdown } from '../ActionDropdown.tsx';
 import type { PersistedMixState } from '../../engine/localWorkspaceStore.ts';
 import type {
   AnalyzedSchema,
@@ -458,10 +459,10 @@ export function MixMatchView({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Sub-view Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center p-1 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]">
+    <div className="lg:h-full lg:min-h-0 flex flex-col gap-3 lg:overflow-hidden">
+      {/* Docked Sub-view Switcher */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
+        <div className="h-9 inline-flex items-center p-0.5 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]">
           {canRunQueries && (
             <button
               type="button"
@@ -497,6 +498,8 @@ export function MixMatchView({
           </div>
         )}
       </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto sidebar-scroll space-y-3 pr-0.5 pb-2">
 
       {/* Auto-Discovered Key Matches Ribbon (only in VLOOKUP mode; Map renders them visually) */}
       {subView === 'blend' && discoveredMatches.length > 0 && (
@@ -555,7 +558,7 @@ export function MixMatchView({
 
       {/* SUB-VIEW 1: FULL VLOOKUP / XLOOKUP STUDIO */}
       {subView === 'blend' && canRunQueries && (
-        <div className="space-y-4">
+        <div key="mix-blend" className="view-switch space-y-4">
           <section className="border border-[var(--border)] bg-[var(--surface)] rounded-xl p-4 sm:p-5 space-y-4">
             {/* Step 1 Header */}
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
@@ -1030,42 +1033,53 @@ export function MixMatchView({
                   <button
                     type="button"
                     onClick={() => setShowFormulaSql((v) => !v)}
-                    className="cursor-pointer min-h-[34px] px-2.5 rounded-lg border border-[var(--border)] text-[12px] font-medium text-[var(--muted)] hover:text-[var(--fg)] inline-flex items-center gap-1.5"
+                    className={`cursor-pointer h-8 px-2.5 rounded-lg border text-[12px] font-medium inline-flex items-center gap-1.5 ${
+                      showFormulaSql
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--accent)]'
+                    }`}
                   >
                     <Code2 className="w-3.5 h-3.5" />
                     <span>{showFormulaSql ? 'Hide Formula / SQL' : 'Formula & SQL'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportRowsToCsvFile(
-                        saveTableName || 'lookup_result',
-                        preview.preview.columns,
-                        preview.preview.rows,
-                      );
-                      onToast('Exported lookup rows to CSV.', 'success');
-                    }}
-                    className="cursor-pointer min-h-[34px] px-2.5 rounded-lg border border-[var(--border-strong)] text-[12px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportRowsToXlsxFile(
-                        saveTableName || 'lookup_result',
-                        'Lookup',
-                        preview.preview.columns,
-                        preview.preview.rows,
-                      );
-                      onToast('Exported lookup rows to Excel (.xlsx).', 'success');
-                    }}
-                    className="cursor-pointer min-h-[34px] px-3 rounded-lg border border-[var(--border-strong)] text-[12px] font-medium text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1.5"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    <span>Excel</span>
-                  </button>
+                  <ActionDropdown
+                    label="Export"
+                    ariaLabel="Export lookup results"
+                    icon={<Download className="w-3.5 h-3.5" />}
+                    size="sm"
+                    variant="primary"
+                    items={[
+                      {
+                        id: 'mix-csv',
+                        label: 'Export as CSV (.csv)',
+                        description: 'Download preview lookup rows',
+                        icon: <Download className="w-4 h-4" />,
+                        onSelect: () => {
+                          exportRowsToCsvFile(
+                            saveTableName || 'lookup_result',
+                            preview.preview.columns,
+                            preview.preview.rows,
+                          );
+                          onToast('Exported lookup rows to CSV.', 'success');
+                        },
+                      },
+                      {
+                        id: 'mix-xlsx',
+                        label: 'Export as Excel (.xlsx)',
+                        description: 'Formatted Excel lookup workbook',
+                        icon: <FileSpreadsheet className="w-4 h-4" />,
+                        onSelect: () => {
+                          exportRowsToXlsxFile(
+                            saveTableName || 'lookup_result',
+                            'Lookup',
+                            preview.preview.columns,
+                            preview.preview.rows,
+                          );
+                          onToast('Exported lookup rows to Excel (.xlsx).', 'success');
+                        },
+                      },
+                    ]}
+                  />
                 </div>
               )}
             </div>
@@ -1159,6 +1173,7 @@ export function MixMatchView({
 
       {/* SUB-VIEW 2: INTERACTIVE RELATIONSHIP MAP + LIVE FAN-OUT PROOF */}
       {subView === 'map' && (
+        <div key="mix-map" className="view-switch">
         <Suspense
           fallback={
             <div className="h-[54dvh] min-h-[380px] border border-[var(--border)] bg-[var(--surface)] rounded-xl flex items-center justify-center gap-2 text-[13px] text-[var(--muted)]">
@@ -1180,7 +1195,9 @@ export function MixMatchView({
             onToast={onToast}
           />
         </Suspense>
+        </div>
       )}
+      </div>
     </div>
   );
 }

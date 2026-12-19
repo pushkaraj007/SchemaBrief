@@ -91,7 +91,7 @@ export function EditCellModal({
       aria-label={`${readOnly ? 'Inspect' : 'Edit'} ${column.displayLabel} cell`}
     >
       <div
-        className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
+        className="modal-backdrop fixed inset-0 bg-black/55 backdrop-blur-[1px]"
         onClick={() => !busy && onClose()}
         aria-hidden="true"
       />
@@ -314,7 +314,7 @@ export function AddRowModal({
       aria-label={`Add local row to ${tableName}`}
     >
       <div
-        className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
+        className="modal-backdrop fixed inset-0 bg-black/55 backdrop-blur-[1px]"
         onClick={() => !busy && onClose()}
         aria-hidden="true"
       />

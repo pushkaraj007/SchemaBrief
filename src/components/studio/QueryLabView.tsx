@@ -34,6 +34,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
+import { ActionDropdown } from '../ActionDropdown.tsx';
 import { compileSchemaBrief } from '../../engine/briefCompiler.ts';
 import { generateSqlViaByok } from '../../engine/byokClient.ts';
 import { executeDuckDbSql } from '../../engine/duckdbSandbox.ts';
@@ -725,13 +726,13 @@ export function QueryLabView({
 
   return (
     <div
-      className={`grid grid-cols-1 gap-4 items-start ${
-        railOpen ? 'xl:grid-cols-[360px_minmax(0,1fr)]' : 'xl:grid-cols-1'
+      className={`lg:h-full lg:min-h-0 grid grid-cols-1 gap-3 ${
+        railOpen ? 'xl:grid-cols-[340px_minmax(0,1fr)]' : 'xl:grid-cols-1'
       }`}
     >
       {/* LEFT COLLAPSIBLE IDE RAIL: Schema Explorer | Visual Query Builder | Saved Snippets */}
       {railOpen && (
-        <aside className="border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden flex flex-col xl:sticky xl:top-[68px] xl:max-h-[calc(100vh-88px)]">
+        <aside className="border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden flex flex-col max-h-[52vh] xl:max-h-none xl:h-full xl:min-h-0">
           {/* Segmented Rail Tab Header */}
           <div className="p-2 border-b border-[var(--border)] bg-[var(--surface-alt)]/50 flex items-center gap-1">
             {(
@@ -1391,9 +1392,9 @@ export function QueryLabView({
       )}
 
       {/* RIGHT MAIN WORKSTATION: SQL Editor + Tabbed Results/Chart/History/AST Deck */}
-      <section className="space-y-4 min-w-0">
+      <section className="lg:h-full lg:min-h-0 flex flex-col gap-3 min-w-0">
         {/* SQL EDITOR CARD */}
-        <div className="border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden">
+        <div className="shrink-0 border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden">
           {/* Unified Crisp Single-Row IDE Toolbar */}
           <div className="px-3 sm:px-4 py-2.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface)]">
             <div className="flex flex-wrap items-center gap-2">
@@ -1601,7 +1602,7 @@ export function QueryLabView({
           {/* Monospace SQL Editor */}
           <textarea
             ref={editorRef}
-            rows={10}
+            rows={7}
             value={sqlText}
             onChange={(e) => {
               setSqlText(e.target.value);
@@ -1615,7 +1616,7 @@ export function QueryLabView({
             }}
             spellCheck={false}
             aria-label="SQL Query Editor"
-            className="w-full min-h-[210px] p-4 bg-[var(--code-bg)] font-mono text-[13px] leading-relaxed text-[var(--fg)] focus:outline-none resize-y"
+            className="w-full min-h-[150px] max-h-[38vh] p-3.5 bg-[var(--code-bg)] font-mono text-[13px] leading-relaxed text-[var(--fg)] focus:outline-none resize-y"
           />
 
           {/* Live Execution Status & Timer Footer */}
@@ -1655,8 +1656,8 @@ export function QueryLabView({
         </div>
 
         {/* BOTTOM TABBED OUTPUT DECK: Results | Chart | Query History | AST Validation */}
-        <div className="border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden">
-          <div className="px-3 sm:px-4 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface)]">
+        <div className="flex-1 min-h-[220px] flex flex-col border border-[var(--border)] bg-[var(--surface)] rounded-xl overflow-hidden">
+          <div className="shrink-0 px-3 sm:px-4 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--surface)]">
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
               <button
                 type="button"
@@ -1718,33 +1719,40 @@ export function QueryLabView({
             </div>
 
             {result && outputTab === 'results' && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportRowsToCsvFile(`${spec.table}_query`, result.columns, result.rows)
-                  }
-                  className="cursor-pointer h-8 px-2.5 rounded-md border border-[var(--border)] text-[12px] text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportRowsToXlsxFile(
-                      `${spec.table}_query`,
-                      'QueryResult',
-                      result.columns,
-                      result.rows,
-                    )
-                  }
-                  className="cursor-pointer h-8 px-2.5 rounded-md border border-[var(--border)] text-[12px] text-[var(--fg)] hover:border-[var(--accent)] inline-flex items-center gap-1"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Excel</span>
-                </button>
-              </div>
+              <ActionDropdown
+                label="Export"
+                ariaLabel="Export query results"
+                icon={<Download className="w-3.5 h-3.5" />}
+                size="sm"
+                variant="primary"
+                items={[
+                  {
+                    id: 'ql-csv',
+                    label: 'Export as CSV (.csv)',
+                    description: 'Formula-safe download of query rows',
+                    icon: <Download className="w-4 h-4" />,
+                    onSelect: () => {
+                      exportRowsToCsvFile(`${spec.table}_query`, result.columns, result.rows);
+                      onToast('Exported query results to CSV.', 'success');
+                    },
+                  },
+                  {
+                    id: 'ql-xlsx',
+                    label: 'Export as Excel (.xlsx)',
+                    description: 'Formatted Excel workbook sheet',
+                    icon: <FileSpreadsheet className="w-4 h-4" />,
+                    onSelect: () => {
+                      exportRowsToXlsxFile(
+                        `${spec.table}_query`,
+                        'QueryResult',
+                        result.columns,
+                        result.rows,
+                      );
+                      onToast('Exported query results to Excel (.xlsx).', 'success');
+                    },
+                  },
+                ]}
+              />
             )}
           </div>
 
@@ -1767,9 +1775,9 @@ export function QueryLabView({
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto max-h-[460px] sidebar-scroll">
+                <div className="flex-1 min-h-0 overflow-auto sidebar-scroll">
                   <table className="w-full text-left border-collapse text-[12.5px]">
-                    <thead className="sticky top-0 bg-[var(--surface-alt)] border-b border-[var(--border)]">
+                    <thead className="sticky top-0 z-10 bg-[var(--surface-alt)] shadow-[0_1px_0_0_var(--border)]">
                       <tr>
                         {result.columns.map((col) => (
                           <th
@@ -1825,14 +1833,14 @@ export function QueryLabView({
 
           {/* DECK CONTENT: CHART */}
           {outputTab === 'chart' && resultChartPayload && (
-            <div className="p-4">
-              <StudioChartCard chart={resultChartPayload} height={320} />
+            <div key="ql-chart" className="view-switch flex-1 min-h-0 overflow-y-auto sidebar-scroll p-4">
+              <StudioChartCard chart={resultChartPayload} height={300} />
             </div>
           )}
 
           {/* DECK CONTENT: QUERY HISTORY */}
           {outputTab === 'history' && (
-            <div className="p-4 space-y-2.5 max-h-[460px] overflow-y-auto sidebar-scroll">
+            <div key="ql-history" className="view-switch flex-1 min-h-0 overflow-y-auto sidebar-scroll p-4 space-y-2.5">
               {history.length === 0 ? (
                 <div className="py-8 text-center text-[12.5px] text-[var(--muted)]">
                   No queries run yet in this workspace. Executed queries and timings are saved
@@ -1926,7 +1934,7 @@ export function QueryLabView({
 
           {/* DECK CONTENT: VALIDATION & AST */}
           {outputTab === 'ast' && (
-            <div className="p-4 space-y-3 text-[12.5px]">
+            <div key="ql-ast" className="view-switch flex-1 min-h-0 overflow-y-auto sidebar-scroll p-4 space-y-3 text-[12.5px]">
               <div className="flex flex-wrap items-center gap-3">
                 <span
                   className={`inline-flex items-center gap-1.5 font-semibold ${

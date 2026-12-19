@@ -87,7 +87,7 @@ describe('SchemaBrief File Guards, Resilience & OSS Readiness', () => {
     expect(secTxt).toContain('security/advisories/new');
   });
 
-  it('ships complete MIT open-source docs, opt-out analytics gate, and v1.0.0 metadata', () => {
+  it('ships complete MIT open-source docs, opt-out analytics gate, and v0.1.0 metadata', () => {
     for (const file of [
       'LICENSE',
       'README.md',

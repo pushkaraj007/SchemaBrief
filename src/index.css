@@ -24,6 +24,11 @@
   --status-ok: #059669;
   --status-warn: #B45309;
   --status-danger: #BE123C;
+  /* Standardized UI motion tokens */
+  --ease-ui: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur-base: 190ms;
+  --dur-slow: 260ms;
 }
 
 .dark {
@@ -87,11 +92,20 @@
 
   a,
   button {
-    transition: color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: color var(--dur-fast) var(--ease-ui),
+      border-color var(--dur-fast) var(--ease-ui),
+      background-color var(--dur-fast) var(--ease-ui),
+      opacity var(--dur-fast) var(--ease-ui),
+      box-shadow var(--dur-fast) var(--ease-ui),
+      transform var(--dur-fast) var(--ease-ui);
+  }
+
+  input,
+  select,
+  textarea {
+    transition: border-color var(--dur-fast) var(--ease-ui),
+      background-color var(--dur-fast) var(--ease-ui),
+      box-shadow var(--dur-fast) var(--ease-ui);
   }
 
   button:not(:disabled):active {
@@ -224,36 +238,112 @@
   }
 }
 
+@keyframes menuPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tabIndicatorIn {
+  from {
+    opacity: 0.4;
+    transform: scaleX(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes viewSwitch {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .page-fade {
-  animation: pageFade 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pageFade var(--dur-fast) var(--ease-ui);
 }
 
 .panel-enter {
-  animation: panelEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: panelEnter var(--dur-base) var(--ease-ui) both;
+}
+
+.view-switch {
+  animation: viewSwitch var(--dur-base) var(--ease-ui) both;
+}
+
+.menu-pop {
+  animation: menuPop var(--dur-fast) var(--ease-ui) both;
+}
+
+.responsive-menu {
+  animation: sheetUp var(--dur-base) var(--ease-ui) both;
+}
+
+@media (min-width: 640px) {
+  .responsive-menu {
+    transform-origin: top right;
+    animation: menuPop var(--dur-fast) var(--ease-ui) both;
+  }
+}
+
+.tab-indicator {
+  transform-origin: center;
+  animation: tabIndicatorIn var(--dur-base) var(--ease-ui) both;
 }
 
 .modal-backdrop {
-  animation: modalBackdrop 150ms ease-out both;
+  animation: modalBackdrop var(--dur-fast) ease-out both;
 }
 
 .modal-pop {
-  animation: modalPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modalPop var(--dur-base) var(--ease-ui) both;
 }
 
 .drawer-in-right {
-  animation: drawerInRight 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drawerInRight var(--dur-base) var(--ease-ui) both;
 }
 
 .drawer-in-left {
-  animation: drawerInLeft 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drawerInLeft var(--dur-base) var(--ease-ui) both;
 }
 
 .sheet-up {
-  animation: sheetUp 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: sheetUp var(--dur-base) var(--ease-ui) both;
 }
 
 .toast-in {
-  animation: toastIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: toastIn var(--dur-base) var(--ease-ui) both;
+}
+
+/* Smooth pure-CSS collapsible container (zero layout jump) */
+.collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-slow) var(--ease-ui),
+    opacity var(--dur-base) var(--ease-ui);
+}
+
+.collapse-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapse-grid > .collapse-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .interactive-card {
@@ -290,6 +380,10 @@ details[open] .faq-chevron {
   body,
   a,
   button,
+  input,
+  select,
+  textarea,
+  .collapse-grid,
   .interactive-card,
   .faq-chevron {
     transition: none;
@@ -300,6 +394,10 @@ details[open] .faq-chevron {
   }
   .page-fade,
   .panel-enter,
+  .view-switch,
+  .menu-pop,
+  .responsive-menu,
+  .tab-indicator,
   .modal-backdrop,
   .modal-pop,
   .drawer-in-right,

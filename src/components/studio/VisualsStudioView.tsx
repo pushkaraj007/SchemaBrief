@@ -876,11 +876,12 @@ export function VisualsStudioView({
   const filterColValues = distinctValuesCache[`${activeTable}::${addFilterCol}`] || [];
 
   return (
-    <div className="space-y-4">
-      {/* Top Toolbar: Table Picker + KPI Metric + Single Universal "+ Add Visual" Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-        {(schema.tables.length > 1 || numericCols.length > 1) && (
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+    <div className="lg:h-full lg:min-h-0 flex flex-col gap-3 lg:overflow-hidden">
+      {/* Unified Docked Toolbar + Filter Strip */}
+      <div className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          {(schema.tables.length > 1 || numericCols.length > 1) && (
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             {schema.tables.length > 1 && (
               <select
                 aria-label="Active table for visuals"
@@ -952,11 +953,11 @@ export function VisualsStudioView({
               {exportMenuOpen && (
                 <>
                   <div
-                    className="sm:hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[55]"
+                    className="modal-backdrop sm:hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[55]"
                     onClick={() => setExportMenuOpen(false)}
                     aria-hidden="true"
                   />
-                  <div className="fixed inset-x-3 bottom-[70px] z-[60] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-2xl py-2 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-64 sm:rounded-xl sm:py-1.5 sm:z-40">
+                  <div className="responsive-menu fixed inset-x-3 bottom-[70px] z-[60] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-2xl py-2 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-64 sm:rounded-xl sm:py-1.5 sm:z-40">
                     <div className="px-3.5 sm:px-3 py-1.5 sm:py-1 flex items-center justify-between border-b border-[var(--border)] sm:border-b-0 mb-1 sm:mb-0">
                       <span className="text-[11.5px] sm:text-[11px] font-semibold sm:font-medium text-[var(--muted)]">
                         Presentable Dashboard Formats
@@ -1038,17 +1039,17 @@ export function VisualsStudioView({
             </button>
           )}
         </div>
-      </div>
+        </div>
 
-      {/* GLOBAL FILTER BAR + ACTIVE CROSS-FILTER CHIPS */}
-      {profile && (
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 sm:px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--fg)] shrink-0">
-                <Filter className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-                <span>Filter</span>
-              </span>
+        {/* Integrated Compact Filter Row */}
+        {profile && (
+          <div className="pt-2 border-t border-[var(--border)] flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--fg)] shrink-0">
+                  <Filter className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                  <span>Filter</span>
+                </span>
               {combinedFilters.length > 0 ? (
                 <button
                   type="button"
@@ -1147,10 +1148,13 @@ export function VisualsStudioView({
                 <span className="hidden lg:inline"> · Drag card edges to resize</span>
               </span>
             )}
+            </div>
           </div>
-        </section>
-      )}
+        )}
+      </div>
 
+      {/* Internally Scrolling KPI + Visuals Canvas */}
+      <div className="flex-1 min-h-0 overflow-y-auto sidebar-scroll space-y-3 pr-0.5 pb-2">
       {/* LIVE KPI SUMMARY STRIP */}
       {loadingProfile ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
@@ -1415,11 +1419,11 @@ export function VisualsStudioView({
                     {isMenuOpen && (
                       <>
                         <div
-                          className="sm:hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[55]"
+                          className="modal-backdrop sm:hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[55]"
                           onClick={() => setMenuId(null)}
                           aria-hidden="true"
                         />
-                        <div className="fixed inset-x-3 bottom-[70px] z-[60] max-h-[72dvh] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-2xl py-2 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-56 sm:max-h-[72vh] sm:rounded-xl sm:py-1.5 sm:z-30">
+                        <div className="responsive-menu fixed inset-x-3 bottom-[70px] z-[60] max-h-[72dvh] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-2xl py-2 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-56 sm:max-h-[72vh] sm:rounded-xl sm:py-1.5 sm:z-30">
                           <div className="sm:hidden px-3.5 pb-1.5 mb-1 border-b border-[var(--border)] flex items-center justify-between gap-2">
                             <span className="text-[12px] font-semibold text-[var(--fg)] truncate">
                               {payload?.title || 'Visual Options'}
@@ -1939,6 +1943,7 @@ export function VisualsStudioView({
             </article>
           );
         })}
+      </div>
       </div>
 
       {/* Create Visual Modal Popup */}
